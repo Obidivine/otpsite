@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/lib/store';
-import type { AuthResponse } from '@/types/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,7 +21,6 @@ import {
 
 export default function SignupPage() {
   const router = useRouter();
-  const setAuth = useAuthStore((s) => s.setAuth);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,14 +33,21 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const { data } = await api.post<AuthResponse>('/api/v1/auth/signup', {
+      // We don't need to catch the response data (token/user) anymore
+      await api.post('/api/v1/auth/signup', {
         email,
         password,
       });
 
-      setAuth(data.token, data.user);
-toast.success('Account created! Welcome aboard.');
-router.push('/dashboard');
+      // Show a success message warning them about spam
+      toast.success('Account created!', {
+        description: 'Please check your email inbox (or spam folder) to verify your account.',
+        duration: 8000, // Keep it on screen longer so they read it
+      });
+      
+      // Redirect to login instead of dashboard
+      router.push('/login');
+      
     } catch (err: any) {
       const message =
         err.response?.data?.error ||
