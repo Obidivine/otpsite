@@ -102,7 +102,6 @@ router.post('/login', authLimiter, async (req, res) => {
   }
 });
 
-const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
 // Setup transporter (add this near the top of the file)
