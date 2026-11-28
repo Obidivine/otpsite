@@ -56,3 +56,18 @@ app.listen(PORT, () => {
   console.log(`[Phase 2 - Chunk 5B Active] Server on port ${PORT}`);
   console.log(`==============================================\n`);
 });
+
+
+// TEMPORARY BROADCAST ROUTE
+app.get('/api/admin/run-broadcast', async (req, res) => {
+  try {
+    // This runs the script in the background
+    require('./broadcast.js'); 
+    res.status(200).send('Broadcast started! Check Railway logs and your email.');
+  } catch (err) {
+    res.status(500).send('Error: ' + err.message);
+  }
+});
+
+// ... your existing app.listen code
+
