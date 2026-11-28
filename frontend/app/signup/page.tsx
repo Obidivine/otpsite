@@ -45,8 +45,8 @@ export default function SignupPage() {
         duration: 8000, // Keep it on screen longer so they read it
       });
       
-      // Redirect to login instead of dashboard
-      router.push('/login');
+      
+      router.push(`/signup-success?email=${encodeURIComponent(email)}`);
       
     } catch (err: any) {
       const message =
