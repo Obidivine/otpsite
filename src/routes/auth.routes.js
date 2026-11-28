@@ -4,6 +4,7 @@ const router = express.Router();
 const userService = require('../services/user.service');
 const db = require('../config/db');
 const bcrypt = require('bcrypt');
+const crypto = require('crypto'); 
 const { authLimiter } = require('../middleware/ratelimit.middleware');
 
 // POST /api/v1/auth/signup
@@ -14,60 +15,70 @@ router.post('/signup', authLimiter, async (req, res) => {
     return res.status(400).json({ error: 'Email and password are required.' });
   }
 
-  if (password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
-  }
-
   try {
     const user = await userService.createUser(email, password);
-    const token = userService.generateJwt(user.id, user.email);
+    
+    // Generate Verification Token
+    const token = crypto.randomBytes(32).toString('hex');
+    
+    // Save token to user
+    await db.query('UPDATE public.users SET verification_token = $1 WHERE id = $2', [token, user.id]);
+    
+    const verifyLink = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
 
-    // Send Welcome Email
+    // Send Verification Email
     try {
       await transporter.sendMail({
         from: '"OTP360 Support" <otpreseller360@gmail.com>',
         to: email,
-        subject: 'Welcome to OTP360! 🚀',
+        subject: 'Please verify your OTP360 account',
         html: `
           <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 40px 20px; text-align: center;">
             <div style="max-width: 500px; margin: 0 auto; background-color: #1e293b; padding: 30px; border-radius: 12px; border: 1px solid #334155;">
-              <h2 style="color: #ffffff; margin-bottom: 20px;">Welcome to OTP360! 🎉</h2>
-              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">
-                Hi there,
-              </p>
-              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">
-                Your account has been successfully created. You are now ready to verify any account with our foreign virtual numbers.
-              </p>
-              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">
-                To get started, simply log in and top up your wallet. We accept payments via Paystack.
-              </p>
-              <a href="https://otp360.store/dashboard/wallet" style="display: inline-block; background-color: #3b82f6; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; margin-top: 20px;">
-                Top Up Wallet
+              <h2 style="color: #ffffff; margin-bottom: 20px;">Verify your email</h2>
+              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">Welcome to OTP360! Please click the button below to verify your email address and activate your account.</p>
+              <a href="${verifyLink}" style="display: inline-block; background-color: #3b82f6; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; margin-top: 20px;">
+                Verify My Account
               </a>
-              <p style="color: #64748b; font-size: 12px; margin-top: 30px;">
-                If you have any questions, just reply to this email or reach out to us on WhatsApp. 
-                <br><br>
-                Cheers,<br>
-                The OTP360 Team
-              </p>
+              <p style="color: #64748b; font-size: 12px; margin-top: 30px;">If you didn't create an account, you can safely ignore this email.</p>
             </div>
           </div>
         `,
       });
-      console.log(`[WELCOME EMAIL SENT] to ${email}`);
     } catch (emailErr) {
-      console.error('[WELCOME EMAIL ERROR]:', emailErr.message);
-      // We don't fail the signup if the email fails
+      console.error('[VERIFICATION EMAIL ERROR]:', emailErr.message);
     }
 
+    // We do NOT send a JWT here. They must verify first.
     return res.status(201).json({
       success: true,
-      token,
-      user
+      message: 'Account created. Please check your email to verify.',
+      email: user.email
     });
   } catch (error) {
     const status = error.statusCode || 500;
     return res.status(status).json({ error: error.message });
+  }
+});
+
+router.post('/verify-email', async (req, res) => {
+  const { token } = req.body;
+
+  if (!token) return res.status(400).json({ error: 'Token is required.' });
+
+  try {
+    const userRes = await db.query('SELECT id FROM public.users WHERE verification_token = $1', [token]);
+    
+    if (userRes.rows.length === 0) {
+      return res.status(400).json({ error: 'Invalid or expired verification link.' });
+    }
+
+    // Mark as verified and clear the token
+    await db.query('UPDATE public.users SET is_verified = TRUE, verification_token = NULL WHERE id = $1', [userRes.rows[0].id]);
+
+    return res.status(200).json({ success: true, message: 'Email verified successfully!' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to verify email.' });
   }
 });
 
