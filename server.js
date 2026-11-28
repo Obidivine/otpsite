@@ -70,9 +70,9 @@ app.get('/api/admin/run-broadcast', async (req, res) => {
   }
 });
 
-// ... your existing app.listen code
-https://otpsite-production-12a673dc.up.railway.app/api/admin/run-broadcast
-*/
+
+//https://otpsite-production-12a673dc.up.railway.app/api/admin/run-broadcast
+/*
 
 
 
