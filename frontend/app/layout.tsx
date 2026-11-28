@@ -48,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 		<ServiceWorkerRegister /> 
           {children}
         </Providers>
-        <Toaster position="top-center" />
+       <Toaster position="top-center" theme="light" />
       </body>
     </html>
   );
