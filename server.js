@@ -58,7 +58,7 @@ app.listen(PORT, () => {
 });
 
 
-
+/*
 // TEMPORARY BROADCAST ROUTE
 app.get('/api/admin/run-broadcast', async (req, res) => {
   try {
@@ -73,6 +73,6 @@ app.get('/api/admin/run-broadcast', async (req, res) => {
 
 //https://otpsite-production-12a673dc.up.railway.app/api/admin/run-broadcast
 
-
+*/
 
 
