@@ -1,8 +1,6 @@
 // frontend/app/signup-success/page.tsx
 'use client';
 
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { CheckCircle2, Mail, MousePointerClick, LogIn, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -76,16 +74,12 @@ function SuccessContent() {
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="pt-4 space-y-3 border-t border-slate-800">
-            <p className="text-xs text-center text-slate-500">
-              Email verification is a <strong>one-time process</strong>. Once verified, you won't have to do this again.
+          {/* Footer Note */}
+          <div className="pt-4 border-t border-slate-800 text-center">
+            <p className="text-xs text-slate-500">
+              Email verification is a <strong>one-time process</strong>. 
+              <br />Once verified, you can log in and start renting numbers immediately.
             </p>
-            <Link href="/login" className="block">
-              <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold">
-                Go to Login
-              </Button>
-            </Link>
           </div>
 
         </CardContent>
