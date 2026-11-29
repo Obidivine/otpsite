@@ -2,49 +2,48 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import { useAuthStore } from '@/lib/store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 
 export default function SignupPage() {
   const router = useRouter();
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState(''); // NEW STATE
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    // Check if passwords match
+    if (password !== confirmPassword) {
+      return setError('Passwords do not match.');
+    }
+
+    if (password.length < 6) {
+      return setError('Password must be at least 6 characters long.');
+    }
+
     setLoading(true);
 
     try {
-      // We don't need to catch the response data (token/user) anymore
       await api.post('/api/v1/auth/signup', {
         email,
         password,
       });
 
-      // Show a success message warning them about spam
       toast.success('Account created!', {
         description: 'Please check your email inbox (or spam folder) to verify your account.',
-        duration: 8000, // Keep it on screen longer so they read it
+        duration: 8000, 
       });
-      
       
       router.push(`/signup-success?email=${encodeURIComponent(email)}`);
       
@@ -60,64 +59,73 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <Card className="w-full max-w-md">
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <Card className="w-full max-w-md shadow-2xl border-slate-800 bg-slate-900">
         <CardHeader>
-          <CardTitle className="text-2xl">Create your account</CardTitle>
-          <CardDescription>
+          <CardTitle className="text-2xl text-white">Create your account</CardTitle>
+          <CardDescription className="text-slate-400">
             Get foreign phone numbers for OTP verification
           </CardDescription>
         </CardHeader>
-
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email" className="text-slate-300">Email</Label>
               <Input
                 id="email"
                 type="email"
                 placeholder="you@example.com"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
+                className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password" className="text-slate-300">Password</Label>
               <Input
                 id="password"
                 type="password"
-                placeholder="At least 6 characters"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                className="bg-slate-950 border-slate-700 text-white"
+              />
+            </div>
+
+            {/* NEW CONFIRM PASSWORD FIELD */}
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword" className="text-slate-300">Re-enter Password</Label>
+              <Input
+                id="confirmPassword"
+                type="password"
                 required
-                minLength={6}
-                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="bg-slate-950 border-slate-700 text-white"
               />
             </div>
 
             {error && (
-              <div className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md p-3">
+              <div className="text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-md p-3">
                 {error}
               </div>
             )}
-          </CardContent>
 
-          <CardFooter className="flex flex-col gap-4">
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold" disabled={loading}>
               {loading ? 'Creating account...' : 'Create account'}
             </Button>
+          </form>
 
-            <p className="text-sm text-slate-600 text-center">
-              Already have an account?{' '}
-              <Link href="/login" className="text-blue-600 hover:underline font-medium">
-                Sign in
-              </Link>
-            </p>
-          </CardFooter>
-        </form>
+          <div className="mt-6 text-center text-sm text-slate-400">
+            Already have an account?{' '}
+            <Link href="/login" className="text-blue-500 hover:text-blue-400 hover:underline">
+              Sign in
+            </Link>
+          </div>
+        </CardContent>
       </Card>
     </div>
   );
