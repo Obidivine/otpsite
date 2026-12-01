@@ -6,88 +6,135 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
   MessageCircle, 
-  HelpCircle, 
-  RefreshCcw, 
-  ShieldCheck, 
   Smartphone,
   ChevronDown,
   CreditCard,
-  Clock
+  Clock,
+  ShieldAlert,
+  UserCheck,
+  Globe,
+  RefreshCcw,
+  AlertCircle
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
 export default function HelpPage() {
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [openFaq, setOpenFaq] = useState<string | null>(null);
 
   const faqs = [
     {
-      icon: CreditCard,
-      question: "I paid, but my wallet balance didn't update.",
-      answer: "Payments are processed instantly, but sometimes network delays can cause a 1-2 minute delay. Please refresh your dashboard or go to the Wallet page to check the Transaction History. If it has been more than 5 minutes and you were debited without a balance update, please click 'Chat with a Live Agent' below and send us your payment receipt."
+      id: "invalid-number",
+      category: "Verification Issues",
+      icon: AlertCircle,
+      question: "The app says 'Invalid Number' or 'Wrong Format'",
+      answer: "This usually happens if you accidentally type the number incorrectly. Ensure the number is correct and avoid typing the '+' symbol (e.g., type 15551234567, not +15551234567) if the app is rejecting it. Some apps also require you to select the correct country code from a dropdown list instead of typing the full number manually."
     },
     {
-      icon: Clock,
-      question: "What happens if my session expires without receiving a code?",
-      answer: "All sessions have a 15-minute timer. If the code does not arrive within 15 minutes, the session will automatically expire, and your funds will be instantly refunded to your OTP360 wallet. You do not need to contact support for this."
-    },
-    {
+      id: "why-no-otp",
+      category: "Verification Issues",
       icon: Smartphone,
       question: "Why am I not receiving the OTP?",
-      answer: "Make sure the app you are trying to verify (WhatsApp, Telegram, etc.) is fully updated to the latest version. If you are using a VPN, ensure your VPN location matches the country of the number you rented. Try turning your VPN off and on again, or switching to a different server location."
+      answer: "This is almost always caused by a mismatch between your IP address and the number's country. You MUST use a VPN set to the exact country of the number you rented (e.g., set VPN to US if using a US number). Also, ensure the app you are verifying (WhatsApp, TikTok, etc.) is updated to the newest version on your app store."
     },
     {
+      id: "whatsapp-ban",
+      category: "Verification Issues",
+      icon: ShieldAlert,
+      question: "WhatsApp says 'This account cannot use WhatsApp'",
+      answer: "WhatsApp has the strictest anti-spam system. If you get this message, WhatsApp has flagged the virtual number. You can click 'Request Review' in the app, but approvals are not guaranteed. If approved, contact us on WhatsApp to reactivate your number. If not, you will need to rent a new number, ensuring your VPN is active BEFORE you open WhatsApp."
+    },
+    {
+      id: "tiktok-issue",
+      category: "Verification Issues",
+      icon: Globe,
+      question: "TikTok is not accepting the number",
+      answer: "TikTok can be tricky. Try switching between the main TikTok app and 'TikTok Lite'. Also, if you are on an iPhone, try verifying on an Android device if possible, as Android sometimes has higher success rates with virtual numbers. Always ensure your VPN matches the country."
+    },
+    {
+      id: "session-expired",
+      category: "Sessions & Refunds",
+      icon: Clock,
+      question: "My session expired. Did I lose my money?",
+      answer: "No. Every session has a 15-minute timer. If the code does not arrive within 15 minutes, the session automatically expires, and your funds are instantly refunded to your OTP360 wallet. You can check your Transaction History to confirm the refund."
+    },
+    {
+      id: "manual-cancel",
+      category: "Sessions & Refunds",
       icon: RefreshCcw,
-      question: "How do I cancel a session?",
-      answer: "If you want to cancel a session before the 15 minutes are up, go to your Active Sessions, click 'View' on the number, and wait for the 3-minute timer to finish. Once the 3 minutes pass, a 'Cancel Session & Refund' button will appear."
+      question: "How do I cancel a session early?",
+      answer: "If you realize the number is not working, go to your Active Sessions and click 'View'. Wait for the 3-minute timer to finish. Once it does, a 'Cancel Session & Refund' button will appear. Clicking it cancels the number with our provider and instantly refunds your wallet."
     },
     {
-      icon: ShieldCheck,
-      question: "Can I use this number for my main account?",
-      answer: "We highly recommend using these numbers for secondary accounts or verifications where privacy is needed. Some platforms (like WhatsApp) have strict anti-spam systems and may block virtual numbers. If a number fails, you are always refunded automatically."
+      id: "payment-delay",
+      category: "Payments & Wallet",
+      icon: CreditCard,
+      question: "I paid, but my wallet balance didn't update.",
+      answer: "Paystack payments usually reflect instantly. If there is a delay, wait 2 minutes and refresh your page. If you were debited but don't see the funds after 5 minutes, click 'Chat with a Live Agent' below and send us your Paystack receipt."
+    },
+    {
+      id: "bank-refund",
+      category: "Payments & Wallet",
+      icon: UserCheck,
+      question: "Can I get a refund to my bank account instead of the wallet?",
+      answer: "Yes. If you have an unresolved issue and wish to withdraw your wallet balance back to your bank account, please contact our live support on WhatsApp with your bank details, and we will process a manual transfer for you."
     }
   ];
 
+  const categories = Array.from(new Set(faqs.map(faq => faq.category)));
+
   return (
     <ProtectedRoute>
-      <div className="max-w-3xl mx-auto space-y-6">
+      <div className="max-w-3xl mx-auto space-y-8 pb-12">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">Help & Support</h1>
-          <p className="text-slate-400">Find answers to common issues or reach out to us directly.</p>
+          <h1 className="text-3xl font-bold text-white mb-2">Help Center</h1>
+          <p className="text-slate-400">Find answers to common issues or reach out to our team.</p>
         </div>
 
-        <div className="space-y-4">
-          {faqs.map((faq, index) => {
-            const isOpen = openFaq === index;
-            const Icon = faq.icon;
+        {categories.map((category) => (
+          <div key={category} className="space-y-4">
+            <h2 className="text-lg font-semibold text-slate-200 border-b border-slate-800 pb-2">
+              {category}
+            </h2>
             
-            return (
-              <Card 
-                key={index} 
-                className="bg-slate-900 border-slate-800 shadow-none cursor-pointer transition-colors hover:border-slate-700"
-                onClick={() => setOpenFaq(isOpen ? null : index)}
-              >
-                <CardContent className="p-0">
-                  <div className="flex items-center justify-between p-5">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-slate-800 rounded-full text-blue-400">
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <h3 className="font-semibold text-white">{faq.question}</h3>
-                    </div>
-                    <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  </div>
-                  
-                  {isOpen && (
-                    <div className="px-5 pb-5 pt-0 text-sm text-slate-400 leading-relaxed border-t border-slate-800 mt-2">
-                      <p className="pt-3">{faq.answer}</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+            <div className="space-y-3">
+              {faqs.filter(f => f.category === category).map((faq) => {
+                const isOpen = openFaq === faq.id;
+                const Icon = faq.icon;
+                
+                return (
+                  <Card 
+                    key={faq.id} 
+                    className={`bg-slate-900 border-slate-800 shadow-none transition-colors ${
+                      isOpen ? 'border-blue-900' : 'hover:border-slate-700'
+                    }`}
+                  >
+                    <CardContent className="p-0">
+                      <button 
+                        onClick={() => setOpenFaq(isOpen ? null : faq.id)}
+                        className="w-full flex items-center justify-between p-5 text-left"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-full ${isOpen ? 'bg-blue-900/50 text-blue-400' : 'bg-slate-800 text-slate-400'}`}>
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <h3 className="font-semibold text-white text-sm sm:text-base">{faq.question}</h3>
+                        </div>
+                        <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      
+                      {isOpen && (
+                        <div className="px-5 pb-5 pt-0 text-sm text-slate-400 leading-relaxed border-t border-slate-800 mt-2">
+                          <p className="pt-4">{faq.answer}</p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        ))}
 
         {/* Contact Section */}
         <Card className="bg-blue-950/50 border-blue-900 shadow-none mt-8">
