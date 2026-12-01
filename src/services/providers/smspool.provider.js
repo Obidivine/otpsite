@@ -6,18 +6,43 @@ const BASE_URL = process.env.SMSPOOL_BASE_URL || 'https://api.smspool.net';
 
 // Our internal service names mapped to SMSPool's numeric service IDs
 const SERVICE_MAP = {
+  // Existing
   whatsapp: 1012,
   telegram: 907,
   instagram: 457,
   tiktok: 924,
   signal: 829,
-  // New Services Added:
   facebook: 329,
   snapchat: 846,
   linkedin: 523,
   google: 395,
   googlevoice: 396,
-  "1688": 1
+  "1688": 1,
+
+  // NEW ADDITIONS (Corrected)
+  tinder: 926,
+  paypal: 711,
+  twitter: 948,
+  bumble: 142,
+  grindr: 403,      // Updated
+  nextdoor: 634,
+  "id.me": 439,
+  pubgmobile: 749,
+  spotify: 861,     // Updated
+  youtube: 1227,    // Updated
+  onlyfans: 1296,
+  kimiai: 1518,
+  capitalone: 1525,
+  vercel: 1553, 
+  reddit: 1554, 
+  textfree: 1873,
+  ebay: 305,
+  doordash: 280,    // Updated
+  distrokid: 275,
+  bump: 143,
+  bet9ja: 77,       // Updated
+  apple: 48,
+  amazon: 39,
 };
 
 // Note: The COUNTRY_MAP has been completely removed. 
