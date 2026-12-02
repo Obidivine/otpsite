@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
-import { Package, Search, HelpCircle } from 'lucide-react'; // Added Search icon
+import { Package, Search, HelpCircle, ArrowUpDown } from 'lucide-react';
 
 export default function RentPage() {
   return (
@@ -25,7 +25,8 @@ export default function RentPage() {
 function RentContent() {
   const router = useRouter();
   const [service, setService] = useState<string>('whatsapp');
-  const [searchQuery, setSearchQuery] = useState(''); // Added Search State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('default'); // Added Sort State
   const [error, setError] = useState<string | null>(null);
   const [rentingCountry, setRentingCountry] = useState<string | null>(null);
 
@@ -36,11 +37,18 @@ function RentContent() {
   const catalog = catalogData?.catalog ?? [];
   const balanceCents = balanceData?.balanceCents ?? 0;
 
-  // Filter catalog based on search query
-  const filteredCatalog = catalog.filter((item) => 
-    item.country_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    item.country_code.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Filter AND Sort catalog
+  const filteredCatalog = catalog
+    .filter((item) => 
+      item.country_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.country_code.toLowerCase().includes(searchQuery.toLowerCase())
+    )
+    .sort((a, b) => {
+      if (sortBy === 'price') return a.price_cents - b.price_cents;
+      if (sortBy === 'alphabetical') return a.country_name.localeCompare(b.country_name);
+      if (sortBy === 'success') return Number(b.success_rate) - Number(a.success_rate);
+      return 0; // Default (Priority/Backend order)
+    });
 
   async function handleRent(item: CatalogItem) {
     setError(null);
@@ -84,7 +92,7 @@ function RentContent() {
         <div>
           <p className="font-semibold text-blue-200 mb-1">OTP Not Arriving?</p>
           <p className="text-blue-300/80">
-            Please ensure your app (WhatsApp, Telegram, tiktok...etc.) is updated to the latest version. If you are using a VPN, try turning it off/on or switching to a different country location.
+            Please ensure your app (WhatsApp, Telegram, TikTok, etc.) is updated. If you are using a VPN, try turning it off/on or switching to a location that matches the number.
           </p>
         </div>
       </div>
@@ -98,27 +106,53 @@ function RentContent() {
       )}
 
       <div>
-        {/* HEADER & SEARCH BAR */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-4">
-          <h2 className="text-xl font-semibold text-white">
-            Available Countries — {service.charAt(0).toUpperCase() + service.slice(1)}
-          </h2>
-
-          {/* ADD THIS LINK */}
-          <Link href="/dashboard/help" className="text-sm font-medium text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors">
-    <HelpCircle className="h-4 w-4" />
-    Need Help?
-  </Link>
+        {/* HEADER, SEARCH, SORT & HELP */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-4 gap-4">
           
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search country..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-500"
-            />
+          <div className="flex items-center justify-between w-full lg:w-auto">
+            <h2 className="text-xl font-semibold text-white">
+              Countries — {service.charAt(0).toUpperCase() + service.slice(1)}
+            </h2>
+            <Link href="/dashboard/help" className="lg:hidden text-sm font-medium text-blue-400 hover:text-blue-300 flex items-center gap-1 transition-colors">
+              <HelpCircle className="h-4 w-4" /> Help
+            </Link>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+            {/* SEARCH */}
+            <div className="relative w-full sm:w-56">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search country..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 text-white text-sm rounded-lg pl-9 pr-4 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all placeholder:text-slate-500"
+              />
+            </div>
+
+            {/* SORT */}
+            <div className="relative w-full sm:w-auto">
+              <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="w-full sm:w-auto appearance-none bg-slate-900 border border-slate-700 text-white text-sm rounded-lg pl-9 pr-8 py-2 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all cursor-pointer"
+              >
+                <option value="default">Sort: Default</option>
+                <option value="price">Cheapest First</option>
+                <option value="alphabetical">A - Z</option>
+                <option value="success">Best Success Rate</option>
+              </select>
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">
+                ▼
+              </div>
+            </div>
+
+            {/* DESKTOP HELP LINK */}
+            <Link href="/dashboard/help" className="hidden lg:flex text-sm font-medium text-blue-400 hover:text-blue-300 items-center gap-1 transition-colors ml-2">
+              <HelpCircle className="h-4 w-4" /> Need Help?
+            </Link>
           </div>
         </div>
 
