@@ -23,12 +23,13 @@ export function CountryCard({
 
   // Determine the dot color based on the success rate
   const getDotColor = (rate: number) => {
-    if (rate >= 90) return 'bg-green-500'; // Excellent
-    if (rate >= 75) return 'bg-yellow-500'; // Good
-    if (rate >= 60) return 'bg-blue-500'; // Fair
-    return 'bg-red-500'; // Low / High Risk
+    if (rate >= 80) return 'bg-green-500'; // Green: 80-100%
+    if (rate >= 65) return 'bg-blue-500';  // Blue: 65-79%
+    if (rate >= 50) return 'bg-yellow-500'; // Yellow: 50-64%
+    return 'bg-red-500';                    // Red: Below 50% (or 40 and down as you said)
   };
 
+  
   const dotColor = getDotColor(Number(item.success_rate));
 
   return (
