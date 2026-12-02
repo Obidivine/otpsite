@@ -421,3 +421,65 @@ router.get('/wallet/transactions', authenticateToken, async (req, res) => {
 });
 
 module.exports = router;
+
+// --- SECRET BROADCAST ROUTE ---
+router.post('/admin/send-broadcast', async (req, res) => {
+  const { password, subject, body, sendToAll } = req.body;
+
+  // 1. Security Check
+  if (password !== process.env.ADMIN_PASSWORD) {
+    return res.status(401).json({ error: 'Unauthorized. Wrong password.' });
+  }
+
+  try {
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    // 2. Get Emails from Database
+    const { rows } = await db.query('SELECT email FROM public.users');
+    if (rows.length === 0) return res.status(404).json({ error: 'No users found.' });
+
+    // 3. Send the emails in the background so the API doesn't timeout
+    res.status(200).json({ success: true, message: `Broadcast started to ${rows.length} users. Check your email shortly!` });
+
+    // Run the sending loop asynchronously
+    (async () => {
+      let successCount = 0;
+      for (const user of rows) {
+        try {
+          await transporter.sendMail({
+            from: '"OTP360 Team" <otpreseller360@gmail.com>',
+            to: user.email,
+            subject: subject,
+            html: `
+              <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 40px 20px; text-align: center;">
+                <div style="max-width: 500px; margin: 0 auto; background-color: #1e293b; padding: 30px; border-radius: 12px; border: 1px solid #334155;">
+                  ${body}
+                  <p style="color: #64748b; font-size: 12px; margin-top: 30px;">
+                    Need help? <a href="https://wa.me/2347040763069" style="color: #3b82f6;">Chat with us on WhatsApp</a>.
+                  </p>
+                </div>
+              </div>
+            `,
+          });
+          successCount++;
+          // 1-second delay to prevent Gmail spam flags
+          await new Promise(r => setTimeout(r, 1000));
+        } catch (err) {
+          console.error(`Failed to send to ${user.email}:`, err.message);
+        }
+      }
+      console.log(`[BROADCAST FINISHED] Sent to ${successCount} users.`);
+    })();
+
+  } catch (err) {
+    console.error('[BROADCAST ERROR]:', err.message);
+    if (!res.headersSent) return res.status(500).json({ error: 'Failed to start broadcast.' });
+  }
+});
