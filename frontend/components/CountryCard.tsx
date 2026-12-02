@@ -17,44 +17,61 @@ export function CountryCard({
   onRent,
   isRenting,
 }: CountryCardProps) {
-  // Format as Naira (price_cents is in Kobo)
   const priceNaira = `₦${(item.price_cents / 100).toLocaleString('en-NG')}`;
   const successRate = Number(item.success_rate).toFixed(0);
   const outOfStock = item.stock_count <= 0;
 
+  // Determine the dot color based on the success rate
+  const getDotColor = (rate: number) => {
+    if (rate >= 90) return 'bg-green-500'; // Excellent
+    if (rate >= 75) return 'bg-yellow-500'; // Good
+    if (rate >= 60) return 'bg-blue-500'; // Fair
+    return 'bg-red-500'; // Low / High Risk
+  };
+
+  const dotColor = getDotColor(Number(item.success_rate));
+
   return (
-    <Card>
+    <Card className="bg-slate-900 border-slate-800 shadow-sm transition-all hover:border-slate-700">
       <CardContent className="p-4">
-        {/* Top Section: Flag, Country Name, Price */}
-        <div className="flex items-start justify-between gap-4 mb-3">
+        {/* Top Section */}
+        <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
-            <span className="text-3xl">{item.flag_emoji}</span>
+            <span className="text-3xl drop-shadow-md">{item.flag_emoji}</span>
             <div>
-              <div className="font-semibold">{item.country_name}</div>
-              <div className="text-xs text-slate-500">{item.country_code}</div>
+              <div className="font-semibold text-white">{item.country_name}</div>
+              <div className="text-xs text-slate-400 font-medium">{item.country_code}</div>
             </div>
           </div>
           <div className="text-right">
-            <div className="text-xl font-bold">{priceNaira}</div>
+            <div className="text-xl font-bold text-white">{priceNaira}</div>
             <div className="text-xs text-slate-500">per number</div>
           </div>
         </div>
 
-        {/* Middle Section: Success Rate & Stock */}
-        <div className="flex items-center gap-4 text-xs text-slate-600 mb-4">
-          <span className="flex items-center gap-1">
-            <TrendingUp className="h-3.5 w-3.5" />
+        {/* Middle Section: Stats */}
+        <div className="flex items-center gap-4 text-xs mb-5">
+          {/* Success Rate with Colored Dot */}
+          <span className="flex items-center gap-1.5 text-slate-300 font-medium bg-slate-800/50 px-2 py-1 rounded-md">
+            <span className={`w-2 h-2 rounded-full ${dotColor}`}></span>
+            <TrendingUp className="h-3.5 w-3.5 ml-1" />
             {successRate}% success
           </span>
-          <span className="flex items-center gap-1">
+          
+          {/* Stock */}
+          <span className="flex items-center gap-1.5 text-slate-400">
             <Package className="h-3.5 w-3.5" />
             {item.stock_count} in stock
           </span>
         </div>
 
-        {/* Bottom Section: Button */}
+        {/* Button */}
         <Button
-          className="w-full"
+          className={`w-full font-semibold ${
+            outOfStock 
+              ? 'bg-slate-800 text-slate-500' 
+              : 'bg-blue-600 hover:bg-blue-700 text-white'
+          }`}
           onClick={() => onRent(item)}
           disabled={isRenting || outOfStock}
         >
