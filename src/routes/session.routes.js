@@ -194,4 +194,73 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
   }
 });
 
+// ==========================================
+// POST /api/v1/sessions/:phoneNumber/resend (PROTECTED)
+// =========================================
+
+router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
+  try {
+    const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
+
+    if (!session) return res.status(404).json({ error: 'Session not found.' });
+    if (String(session.userId) !== String(req.user.id)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    
+    if (session.status === 'ACTIVE') {
+       return res.status(400).json({ error: 'This number is currently active.' });
+    }
+
+    // 1. The 48-Hour Rule
+    const hoursSinceCreation = (Date.now() - session.createdAt) / (1000 * 60 * 60);
+    if (hoursSinceCreation > 48) {
+      return res.status(400).json({ error: 'This number is too old to reactivate. Please rent a new one.' });
+    }
+
+    // 2. DYNAMIC CHARGE: Use the exact amount they paid for the original session
+    const reactivationFee = session.costCents; 
+    
+    const userRes = await db.query('SELECT balance_cents FROM public.users WHERE id = $1', [req.user.id]);
+    if (userRes.rows[0].balance_cents < reactivationFee) {
+       return res.status(400).json({ error: `Insufficient balance. You need ₦${(reactivationFee/100).toLocaleString()} to reactivate.` });
+    }
+
+    // 3. Deduct the fee
+    await db.query('UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2', [reactivationFee, req.user.id]);
+    
+    // 4. Tell SMSPool to reactivate
+    try {
+      await telecomService.getProvider('smspool').reactivateOrder(session.providerOrderId);
+    } catch (smsPoolErr) {
+      // Refund if SMSPool fails
+      await db.query('UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2', [reactivationFee, req.user.id]);
+      return res.status(502).json({ error: 'SMSPool could not reactivate this number. Your funds have been refunded.' });
+    }
+
+    // 5. Log the transaction
+    await db.query(
+      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
+       VALUES ($1, $2, 'CHARGE', 'resend_' || $3, 'COMPLETED', 'Number Reactivation Fee')`,
+      [req.user.id, -reactivationFee, session.id]
+    );
+
+    // 6. Make the session ACTIVE for 15 more minutes
+    const newExpiresAt = Date.now() + 15 * 60 * 1000;
+    await db.query(
+      `UPDATE public.sessions SET status = 'ACTIVE', expires_at = to_timestamp($1 / 1000.0) WHERE id = $2`,
+      [newExpiresAt, session.id]
+    );
+
+    return res.status(200).json({ 
+      success: true, 
+      message: 'Number reactivated! Check the session page for your new OTP.',
+      phoneNumber: session.phoneNumber
+    });
+
+  } catch (error) {
+    console.error('[RESEND ROUTE ERROR]:', error.message);
+    return res.status(500).json({ error: 'Failed to reactivate number.' });
+  }
+});
+
 module.exports = router;
