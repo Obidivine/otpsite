@@ -11,27 +11,31 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 
+// 1. Wrap the actual form in a Suspense boundary
 export default function SignupPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>}>
+      <SignupForm />
+    </Suspense>
+  );
+}
+
+// 2. The form component reads the URL
+function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const refCode = searchParams.get('ref'); // <-- Gets the referral code from the URL
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState(''); // NEW STATE
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const searchParams = useSearchParams();
-  const refCode = searchParams.get('ref');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-     await api.post('/api/v1/auth/signup', {
-        email,
-        password,
-        referralCode: refCode, // <-- Send it to the backend
-      });
-
-    // Check if passwords match
     if (password !== confirmPassword) {
       return setError('Passwords do not match.');
     }
@@ -46,6 +50,7 @@ export default function SignupPage() {
       await api.post('/api/v1/auth/signup', {
         email,
         password,
+        referralCode: refCode, // <-- Sends the code to your backend
       });
 
       toast.success('Account created!', {
@@ -76,6 +81,14 @@ export default function SignupPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          
+          {/* Show a nice banner if they used a referral link */}
+          {refCode && (
+            <div className="mb-4 p-3 bg-green-950/50 border border-green-900 rounded-lg text-green-400 text-sm text-center">
+              🎉 You were referred! Sign up and make your first purchase to unlock your friend's ₦1,000 bonus.
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             
             <div className="space-y-2">
@@ -103,7 +116,6 @@ export default function SignupPage() {
               />
             </div>
 
-            {/* NEW CONFIRM PASSWORD FIELD */}
             <div className="space-y-2">
               <Label htmlFor="confirmPassword" className="text-slate-300">Re-enter Password</Label>
               <Input
