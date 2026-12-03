@@ -1,9 +1,9 @@
 // frontend/app/signup/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,10 +18,18 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState(''); // NEW STATE
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const searchParams = useSearchParams();
+  const refCode = searchParams.get('ref');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+     await api.post('/api/v1/auth/signup', {
+        email,
+        password,
+        referralCode: refCode, // <-- Send it to the backend
+      });
 
     // Check if passwords match
     if (password !== confirmPassword) {
