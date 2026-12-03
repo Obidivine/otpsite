@@ -187,7 +187,7 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
     await sessionStore.updateSessionStatus(session.phoneNumber, 'CANCELLED');
     await billingService.refundExpiredSession(session.id, req.user.id);
 
-    return res.status(200).json({ success: true, message: 'Session cancelled and refunded.' });.
+    return res.status(200).json({ success: true, message: 'Session cancelled and refunded.' });
 
   } catch (error) {
     return res.status(500).json({ error: 'Failed to cancel session.' });
