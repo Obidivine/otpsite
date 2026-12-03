@@ -9,7 +9,22 @@ const { authLimiter } = require('../middleware/ratelimit.middleware');
 
 // POST /api/v1/auth/signup
 router.post('/signup', authLimiter, async (req, res) => {
-  const { email, password } = req.body;
+const { email, password, referralCode } = req.body; // <-- Add referralCode
+
+// ... after creating the user ...
+
+let referredById = null;
+if (referralCode) {
+  // Find the user who owns this referral code
+  const referrerRes = await db.query('SELECT id FROM public.users WHERE referral_code = $1', [referralCode.toUpperCase()]);
+  if (referrerRes.rows.length > 0) {
+    referredById = referrerRes.rows[0].id;
+    // Update the new user to show who referred them
+    await db.query('UPDATE public.users SET referred_by = $1 WHERE id = $2', [referredById, user.id]);
+  }
+}
+
+// ... continue with sending the verification email ...
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
