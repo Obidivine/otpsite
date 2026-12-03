@@ -94,13 +94,16 @@ export function SessionCard({ session }: { session: any }) {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg my-2 space-y-3">
+                    <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg my-2 space-y-3">
              <div className="flex justify-between items-center text-sm">
                 <span className="text-slate-400">Reactivation Fee:</span>
-                <span className="font-bold text-white">₦2,999</span>
+                {/* DYNAMIC PRICE HERE */}
+                <span className="font-bold text-white">
+                  ₦{(session.costCents / 100).toLocaleString('en-NG')}
+                </span>
              </div>
              <p className="text-xs text-amber-500/80 leading-relaxed border-t border-slate-800 pt-3">
-               ⚠️ <strong>Please Note:</strong> Our provider charges us a full fee to reopen closed numbers. If the carrier has permanently recycled this number, delivery is not guaranteed. If the provider fails to reopen it, your ₦2,999 will be automatically refunded to your wallet.
+               ⚠️ <strong>Please Note:</strong> Our provider charges us a full fee to reopen closed numbers. If the carrier has permanently recycled this number, delivery is not guaranteed. If the provider fails to reopen it, your funds will be automatically refunded to your wallet.
              </p>
           </div>
 
@@ -109,7 +112,8 @@ export function SessionCard({ session }: { session: any }) {
               Cancel
             </Button>
             <Button onClick={handleResend} disabled={resendMutation.isPending} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto">
-              {resendMutation.isPending ? 'Processing...' : 'Pay ₦2,999 & Resend'}
+              {/* DYNAMIC BUTTON TEXT */}
+              {resendMutation.isPending ? 'Processing...' : `Pay ₦${(session.costCents / 100).toLocaleString('en-NG')} & Resend`}
             </Button>
           </DialogFooter>
         </DialogContent>
