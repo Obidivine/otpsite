@@ -8,12 +8,12 @@ import {
   Phone, 
   Wallet, 
   History, 
-  Receipt, 
   User, 
   Info, 
   MessageCircle, 
   LogOut,
-  PlusCircle
+  PlusCircle,
+  Gift // <-- Added Gift icon for referrals
 } from 'lucide-react';
 
 export function Sidebar({ onClose }: { onClose?: () => void }) {
@@ -27,7 +27,6 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     router.push('/login');
   };
 
-  // Generate initials for the avatar (e.g., "obidivineuseh2@gmail.com" -> "OB")
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U';
 
   const navItems = [
@@ -36,6 +35,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
     { name: 'Wallet & Transactions', href: '/dashboard/wallet', icon: Wallet },
     { name: 'Session History', href: '/dashboard/history', icon: History },
+    { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift }, // <-- NEW LINK
   ];
 
   const bottomItems = [
@@ -47,8 +47,11 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     <div className="flex flex-col h-full bg-slate-900 border-r border-slate-800">
       {/* User Profile Section */}
       <div className="p-6 border-b border-slate-800 flex items-center gap-3">
-  <div className="h-10 w-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
-  <p className="text-sm font-semibold text-white truncate">{user?.email}</p>
+        <div className="h-10 w-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-sm">
+          {initials}
+        </div>
+        <div className="overflow-hidden">
+          <p className="text-sm font-semibold text-white truncate">{user?.email}</p>
           <p className="text-xs text-slate-500">Account</p>
         </div>
       </div>
@@ -64,10 +67,10 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
               href={item.href}
               onClick={onClose}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-  isActive 
-    ? 'bg-slate-800 text-white' // Mature active state
-    : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
-}`}
+                isActive 
+                  ? 'bg-slate-800 text-white' 
+                  : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
+              }`}
             >
               <Icon className="h-4 w-4" />
               {item.name}
@@ -77,7 +80,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
       </div>
 
       {/* Bottom Navigation */}
-     <div className="p-4 border-t border-slate-800 space-y-1">
+      <div className="p-4 border-t border-slate-800 space-y-1">
         {bottomItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -86,7 +89,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
               href={item.href}
               target={item.external ? "_blank" : undefined}
               onClick={onClose}
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800/50 hover:text-white transition-colors"
             >
               <Icon className="h-4 w-4" />
               {item.name}
@@ -95,7 +98,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
         })}
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-400 hover:bg-red-950/30 hover:text-red-300 transition-colors"
         >
           <LogOut className="h-4 w-4" />
           Sign Out
