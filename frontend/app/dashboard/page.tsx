@@ -8,7 +8,7 @@ import { SessionCard } from '@/components/SessionCard';
 import { useUserSessions, useTransactions } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Phone, History, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { Phone, History, ArrowDownCircle, ArrowUpCircle, Gift } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptySessionState } from '@/components/EmptySessionState';
 
@@ -92,6 +92,25 @@ function DashboardContent() {
           </CardContent>
         </Card>
       </div>
+
+            {/* Refer & Earn Banner */}
+      <div className="bg-gradient-to-r from-blue-900/40 to-slate-900 border border-blue-900/50 rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3 text-center sm:text-left">
+          <div className="p-3 bg-blue-500/20 rounded-full hidden sm:block">
+            <Gift className="h-6 w-6 text-blue-400" />
+          </div>
+          <div>
+            <h3 className="font-bold text-white text-lg">Earn ₦1,000 per friend</h3>
+            <p className="text-sm text-slate-400">Share your referral link. When they buy their first number, you get paid instantly.</p>
+          </div>
+        </div>
+        <Link href="/dashboard/refer" className="w-full sm:w-auto">
+          <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+            Invite Friends
+          </Button>
+        </Link>
+      </div>
+      
 
       {/* 1. ACTIVE SESSIONS (with Countdown Timer) */}
       <div>
