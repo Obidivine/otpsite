@@ -144,3 +144,20 @@ export function useCancelSession() {
     },
   });
 }
+
+
+
+export function useResendNumber() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (phoneNumber: string) => {
+      const { data } = await api.post(`/api/v1/sessions/${encodeURIComponent(phoneNumber)}/resend`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      queryClient.invalidateQueries({ queryKey: ['session'] });
+    },
+  });
+}
