@@ -4,6 +4,7 @@ export interface User {
   id: string;
   email: string;
   balance_cents: number;
+  referralCode?: string;
   created_at?: string;
 }
 
