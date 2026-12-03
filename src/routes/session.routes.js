@@ -61,6 +61,36 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
 
       await sessionStore.createSession(sessionData);
 
+            await sessionStore.createSession(sessionData);
+
+      // --- REFERRAL PAYOUT LOGIC ---
+      try {
+        // Check if this user was referred and hasn't paid the referrer yet
+        const userRes = await db.query('SELECT referred_by, has_claimed_referral FROM public.users WHERE id = $1', [userId]);
+        const user = userRes.rows[0];
+
+        if (user.referred_by && !user.has_claimed_referral) {
+          // 1. Give the referrer ₦1,000 (100,000 Kobo)
+          await db.query('UPDATE public.users SET balance_cents = balance_cents + 100000 WHERE id = $1', [user.referred_by]);
+          
+          // 2. Mark the new user as "paid out" so this can't happen again
+          await db.query('UPDATE public.users SET has_claimed_referral = TRUE WHERE id = $1', [userId]);
+          
+          // 3. Log the transaction for the referrer so they see it in their wallet
+          await db.query(
+            `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
+             VALUES ($1, 100000, 'DEPOSIT', 'ref_' || $2, 'COMPLETED', 'Referral Bonus (₦1,000)')`,
+            [user.referred_by, userId]
+          );
+          
+          console.log(`[REFERRAL SUCCESS] Credited ₦1,000 to user ${user.referred_by} for referring ${userId}`);
+        }
+      } catch (refErr) {
+        console.error('[REFERRAL PAYOUT ERROR]:', refErr.message);
+        // We don't stop the rental if the referral fails!
+      }
+      // --- END REFERRAL PAYOUT ---
+
       try {
         await schedulerService.scheduleSessionExpiry(sessionData.id, sessionData.phoneNumber);
       } catch (schedulerError) {
