@@ -1,6 +1,7 @@
 // src/services/user.service.js
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto'); // Added for generating codes
 const db = require('../config/db');
 
 const SALT_ROUNDS = 10;
@@ -15,15 +16,18 @@ class UserService {
     }
 
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
+    // Generate a random 6-character referral code
+    const referralCode = crypto.randomBytes(3).toString('hex').toUpperCase();
 
     const query = `
-      INSERT INTO public.users (email, password_hash, balance_cents)
-      VALUES ($1, $2, 0)
-      RETURNING id, email, balance_cents, created_at;
+      INSERT INTO public.users (email, password_hash, balance_cents, referral_code)
+      VALUES ($1, $2, 0, $3)
+      RETURNING id, email, balance_cents, referral_code, created_at;
     `;
     const { rows } = await db.query(query, [
       email.toLowerCase().trim(),
-      hashedPassword
+      hashedPassword,
+      referralCode
     ]);
 
     const user = rows[0];
@@ -31,6 +35,7 @@ class UserService {
       id: user.id,
       email: user.email,
       balance_cents: parseInt(user.balance_cents, 10),
+      referralCode: user.referral_code,
       created_at: user.created_at
     };
   }
@@ -57,7 +62,8 @@ class UserService {
       user: {
         id: user.id,
         email: user.email,
-        balance_cents: parseInt(user.balance_cents, 10)
+        balance_cents: parseInt(user.balance_cents, 10),
+        referralCode: user.referral_code // <-- Send this to frontend
       }
     };
   }
