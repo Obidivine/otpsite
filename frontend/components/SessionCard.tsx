@@ -1,106 +1,119 @@
 // frontend/components/SessionCard.tsx
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { useRouter } from 'next/navigation';
+import { useResendNumber } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
-import type { SessionSummary } from '@/types/api';
-import { Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { toast } from 'sonner';
+import { Clock, RefreshCcw } from 'lucide-react';
 
-interface SessionCardProps {
-  session: SessionSummary;
-}
+export function SessionCard({ session }: { session: any }) {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const resendMutation = useResendNumber();
+  const router = useRouter();
 
-export function SessionCard({ session }: SessionCardProps) {
-  const isCompleted = session.status === 'COMPLETED';
-  const isExpired = session.status === 'EXPIRED';
-  const isActive = session.status === 'ACTIVE' && session.expiresAt > Date.now();
-  const isVisuallyExpired =
-    session.status === 'ACTIVE' && session.expiresAt <= Date.now();
+  // Check if the session is expired/cancelled AND less than 48 hours old
+  const isExpired = session.status === 'EXPIRED' || session.status === 'CANCELLED';
+  const hoursSinceCreation = (Date.now() - new Date(session.createdAt).getTime()) / (1000 * 60 * 60);
+  const canResend = isExpired && hoursSinceCreation <= 48;
 
-  // Force a re-render every second while active so the countdown ticks live
-  const [, forceTick] = useState(0);
-  useEffect(() => {
-    if (!isActive) return;
-    const interval = setInterval(() => {
-      forceTick((t) => t + 1);
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isActive]);
-
-  const timeRemaining = isActive
-    ? Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000))
-    : 0;
-
-  const minutes = Math.floor(timeRemaining / 60);
-  const seconds = timeRemaining % 60;
-
-  const displayStatus = isVisuallyExpired ? 'EXPIRED' : session.status;
-
-  const statusColor = isActive
-    ? 'text-blue-600 bg-blue-50'
-    : isCompleted
-      ? 'text-green-600 bg-green-50'
-      : isExpired || isVisuallyExpired
-        ? 'text-amber-600 bg-amber-50'
-        : 'text-slate-600 bg-slate-50';
-
-  const StatusIcon = isCompleted
-    ? CheckCircle2
-    : isExpired || isVisuallyExpired
-      ? XCircle
-      : Clock;
+  const handleResend = async () => {
+    try {
+      const res = await resendMutation.mutateAsync(session.phoneNumber);
+      toast.success('Number reactivated! Redirecting to session...');
+      setDialogOpen(false);
+      router.push(`/dashboard/session/${encodeURIComponent(res.phoneNumber)}`);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to reactivate number.');
+      setDialogOpen(false);
+    }
+  };
 
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <span
-                className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${statusColor}`}
-              >
-                <StatusIcon className="h-3 w-3" />
-                {displayStatus}
+    <>
+      <Card className="bg-slate-900 border-slate-800 shadow-sm transition-all hover:border-slate-700">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-3">
+              <span className={`text-xs font-bold px-2 py-1 rounded-md ${
+                session.status === 'ACTIVE' ? 'bg-green-950/50 text-green-500' : 
+                session.status === 'COMPLETED' ? 'bg-blue-950/50 text-blue-500' : 
+                'bg-red-950/50 text-red-500'
+              }`}>
+                {session.status}
               </span>
-              <span className="text-xs text-slate-500 capitalize">
-                {session.service}
-              </span>
+              <span className="text-sm font-medium text-slate-300 capitalize">{session.service}</span>
             </div>
-
-            <div className="font-mono text-sm font-medium truncate">
-              {session.phoneNumber}
-            </div>
-
-            {isActive && (
-              <div className="text-xs text-slate-500 mt-1">
-                Expires in {minutes}:{seconds.toString().padStart(2, '0')}
-              </div>
-            )}
-
-            {isVisuallyExpired && (
-              <div className="text-xs text-amber-600 mt-1">
-                Expired — refund processing
-              </div>
-            )}
-
-            <div className="text-xs text-slate-400 mt-1">
-              ₦{(session.costCents / 100).toLocaleString('en-NG')} ·{' '}
-              {new Date(session.createdAt).toLocaleString()}
-            </div>
+            <span className="text-xs text-slate-500">{session.country_name || session.country_code}</span>
           </div>
 
-          {isActive && (
-            <Link
-              href={`/dashboard/session/${encodeURIComponent(session.phoneNumber)}`}
-              prefetch={false}
-            >
-              <Button size="sm">View</Button>
+          <div className="font-mono text-lg font-semibold text-white mb-2">
+            {session.phoneNumber}
+          </div>
+
+          <div className="flex items-center gap-4 text-xs text-slate-400 mb-4">
+            <span>₦{(session.costCents / 100).toLocaleString('en-NG')}</span>
+            <span>·</span>
+            <span>{new Date(session.createdAt).toLocaleDateString()}</span>
+          </div>
+
+          <div className="flex gap-2">
+            <Link href={`/dashboard/session/${session.phoneNumber}`} className="flex-1">
+              <Button variant="outline" className="w-full bg-transparent border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
+                View Details
+              </Button>
             </Link>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+
+            {canResend && (
+              <Button 
+                onClick={() => setDialogOpen(true)}
+                className="flex-1 bg-slate-800 text-blue-400 hover:bg-slate-700 hover:text-blue-300 border border-slate-700"
+              >
+                <RefreshCcw className="h-4 w-4 mr-2" />
+                Resend OTP
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* THE RESEND WARNING DIALOG */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="bg-slate-900 border-slate-800 text-white">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-blue-500" />
+              Reactivate this Number?
+            </DialogTitle>
+            <DialogDescription className="text-slate-400 mt-2">
+              We will attempt to reopen this specific number with our telecom provider for 15 minutes so you can receive a new OTP.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg my-2 space-y-3">
+             <div className="flex justify-between items-center text-sm">
+                <span className="text-slate-400">Reactivation Fee:</span>
+                <span className="font-bold text-white">₦2,999</span>
+             </div>
+             <p className="text-xs text-amber-500/80 leading-relaxed border-t border-slate-800 pt-3">
+               ⚠️ <strong>Please Note:</strong> Our provider charges us a full fee to reopen closed numbers. If the carrier has permanently recycled this number, delivery is not guaranteed. If the provider fails to reopen it, your ₦2,999 will be automatically refunded to your wallet.
+             </p>
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2 mt-2">
+            <Button variant="outline" onClick={() => setDialogOpen(false)} className="border-slate-700 text-slate-300 hover:bg-slate-800">
+              Cancel
+            </Button>
+            <Button onClick={handleResend} disabled={resendMutation.isPending} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto">
+              {resendMutation.isPending ? 'Processing...' : 'Pay ₦2,999 & Resend'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
