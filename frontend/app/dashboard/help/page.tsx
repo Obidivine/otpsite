@@ -14,7 +14,9 @@ import {
   UserCheck,
   Globe,
   RefreshCcw,
-  AlertCircle
+  AlertCircle,
+  Gift,
+  TrendingUp
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -24,18 +26,39 @@ export default function HelpPage() {
 
   const faqs = [
     {
+      id: "referrals",
+      category: "Referrals & Rewards",
+      icon: Gift,
+      question: "How does the Refer & Earn program work?",
+      answer: "Go to the 'Refer & Earn' tab in your sidebar and copy your unique referral link. Share it with friends. When your friend signs up using your link AND buys their first number, we automatically credit your wallet with ₦1,000. There is no limit to how many friends you can refer!"
+    },
+    {
+      id: "success-rates",
+      category: "Verification Issues",
+      icon: TrendingUp,
+      question: "What do the success rate colors mean?",
+      answer: "We show a success rate for every country based on real-time data. The colors represent: 🟢 Green (80% - 100%): Excellent, highly reliable. 🔵 Blue (65% - 79%): Good, usually works. 🟡 Yellow (50% - 64%): Fair, might require a few tries or VPN adjustments. 🔴 Red (Below 50%): High risk, often fails due to strict carrier rules."
+    },
+    {
+      id: "otp-not-arriving",
+      category: "Verification Issues",
+      icon: AlertCircle,
+      question: "OTP Not Arriving? Here is what to do.",
+      answer: "1. VPN: You MUST set your VPN to the exact country of the number you rented (e.g., US VPN for a US number). 2. App Update: Ensure the app you are verifying (WhatsApp, TikTok) is updated to the latest version. 3. Device Switch: Some apps (like TikTok) work better on Android than iOS. Try switching devices if you are stuck. 4. Try TikTok Lite: If the main TikTok app fails, try the Lite version."
+    },
+    {
+      id: "refund-policy",
+      category: "Sessions & Refunds",
+      icon: ShieldAlert,
+      question: "Can I get a refund if I receive the OTP?",
+      answer: "No. Once an OTP code successfully arrives on your session page, the service has been rendered, and the session is marked as 'COMPLETED'. Refunds are only issued automatically if the session EXPIRES (15 minutes pass) without receiving any code, or if you manually cancel the session before the code arrives."
+    },
+    {
       id: "invalid-number",
       category: "Verification Issues",
       icon: AlertCircle,
       question: "The app says 'Invalid Number' or 'Wrong Format'",
       answer: "This usually happens if you accidentally type the number incorrectly. Ensure the number is correct and avoid typing the '+' symbol (e.g., type 15551234567, not +15551234567) if the app is rejecting it. Some apps also require you to select the correct country code from a dropdown list instead of typing the full number manually."
-    },
-    {
-      id: "why-no-otp",
-      category: "Verification Issues",
-      icon: Smartphone,
-      question: "Why am I not receiving the OTP?",
-      answer: "This is almost always caused by a mismatch between your IP address and the number's country. You MUST use a VPN set to the exact country of the number you rented (e.g., set VPN to US if using a US number). Also, ensure the app you are verifying (WhatsApp, TikTok, etc.) is updated to the newest version on your app store."
     },
     {
       id: "whatsapp-ban",
@@ -45,13 +68,6 @@ export default function HelpPage() {
       answer: "WhatsApp has the strictest anti-spam system. If you get this message, WhatsApp has flagged the virtual number. You can click 'Request Review' in the app, but approvals are not guaranteed. If approved, contact us on WhatsApp to reactivate your number. If not, you will need to rent a new number, ensuring your VPN is active BEFORE you open WhatsApp."
     },
     {
-      id: "tiktok-issue",
-      category: "Verification Issues",
-      icon: Globe,
-      question: "TikTok is not accepting the number",
-      answer: "TikTok can be tricky. Try switching between the main TikTok app and 'TikTok Lite'. Also, if you are on an iPhone, try verifying on an Android device if possible, as Android sometimes has higher success rates with virtual numbers. Always ensure your VPN matches the country."
-    },
-    {
       id: "session-expired",
       category: "Sessions & Refunds",
       icon: Clock,
@@ -59,11 +75,11 @@ export default function HelpPage() {
       answer: "No. Every session has a 15-minute timer. If the code does not arrive within 15 minutes, the session automatically expires, and your funds are instantly refunded to your OTP360 wallet. You can check your Transaction History to confirm the refund."
     },
     {
-      id: "manual-cancel",
+      id: "resend-feature",
       category: "Sessions & Refunds",
       icon: RefreshCcw,
-      question: "How do I cancel a session early?",
-      answer: "If you realize the number is not working, go to your Active Sessions and click 'View'. Wait for the 3-minute timer to finish. Once it does, a 'Cancel Session & Refund' button will appear. Clicking it cancels the number with our provider and instantly refunds your wallet."
+      question: "How does the Resend/Reactivate feature work?",
+      answer: "If you lose access to an account and need a code sent to a number you rented in the last 48 hours, you can click 'Resend OTP' on your Session History page. This will charge you the exact same amount you paid for the original number to reopen the SMS window for 15 minutes. If the carrier has permanently recycled the number, the reactivation will fail and your funds will be refunded."
     },
     {
       id: "payment-delay",
@@ -76,8 +92,8 @@ export default function HelpPage() {
       id: "bank-refund",
       category: "Payments & Wallet",
       icon: UserCheck,
-      question: "Can I get a refund to my bank account instead of the wallet?",
-      answer: "Yes. If you have an unresolved issue and wish to withdraw your wallet balance back to your bank account, please contact our live support on WhatsApp with your bank details, and we will process a manual transfer for you."
+      question: "Can I get a refund to my bank account?",
+      answer: "If you have an unresolved issue and wish to withdraw your wallet balance back to your bank account, please contact our live support on WhatsApp with your bank details, and we will process a manual transfer for you."
     }
   ];
 
@@ -125,7 +141,7 @@ export default function HelpPage() {
                       
                       {isOpen && (
                         <div className="px-5 pb-5 pt-0 text-sm text-slate-400 leading-relaxed border-t border-slate-800 mt-2">
-                          <p className="pt-4">{faq.answer}</p>
+                          <p className="pt-4 whitespace-pre-wrap">{faq.answer}</p>
                         </div>
                       )}
                     </CardContent>
