@@ -5,13 +5,13 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useBalance, useTransactions, useTopupInit, useTopupCheckout, usePaystackInit } from '@/lib/queries';
+import { useBalance, useTransactions, useTopupInit, useTopupCheckout, usePaystackInit, useRequestWithdrawal } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ArrowDownCircle, HelpCircle, ArrowUpCircle, Wallet, Banknote, Receipt } from 'lucide-react';
+import { ArrowDownCircle, HelpCircle, ArrowUpCircle, Wallet, Banknote, Receipt, ArrowUpRight, Landmark } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
 
@@ -43,6 +43,12 @@ function WalletContent() {
   const [customAmount, setCustomAmount] = useState<string>('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+    const [withdrawAmount, setWithdrawAmount] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
+  const withdrawMutation = useRequestWithdrawal();
 
   const initMutation = useTopupInit();
   const checkoutMutation = useTopupCheckout();
