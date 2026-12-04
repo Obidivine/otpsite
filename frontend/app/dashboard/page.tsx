@@ -101,7 +101,7 @@ function DashboardContent() {
           </div>
           <div>
             <h3 className="font-bold text-white text-lg">Earn ₦1,000 per friend</h3>
-            <p className="text-sm text-slate-400">Share your referral link. When they buy their first number, you get paid instantly.</p>
+            <p className="text-sm text-slate-400">Share your referral link. When they buy their first number, you get paid instantly.  Once your referral earnings reach ₦5,000, you can withdraw directly to your Opay, Palmpay, or Bank account. Cash out your hustle!</p>
           </div>
         </div>
         <Link href="/dashboard/refer" className="w-full sm:w-auto">
