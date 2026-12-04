@@ -483,3 +483,60 @@ router.post('/admin/send-broadcast', async (req, res) => {
     if (!res.headersSent) return res.status(500).json({ error: 'Failed to start broadcast.' });
   }
 });
+
+// ==========================================
+// POST /api/v1/wallet/withdraw
+// ==========================================
+router.post('/wallet/withdraw', authenticateToken, async (req, res) => {
+  const { amountCents, bankName, accountNumber, accountName } = req.body;
+  const userId = req.user.id;
+
+  // Minimum withdrawal is ₦5,000 (500,000 Kobo)
+  if (amountCents < 500000) {
+    return res.status(400).json({ error: 'Minimum withdrawal amount is ₦5,000.' });
+  }
+
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    // 1. Check Balance
+    const userRes = await client.query('SELECT balance_cents FROM public.users WHERE id = $1 FOR UPDATE', [userId]);
+    if (userRes.rows[0].balance_cents < amountCents) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Insufficient balance.' });
+    }
+
+    // 2. Deduct Balance
+    await client.query('UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2', [amountCents, userId]);
+
+    // 3. Log Transaction
+    await client.query(
+      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
+       VALUES ($1, $2, 'WITHDRAWAL', 'wd_' || EXTRACT(EPOCH FROM NOW()), 'PENDING', 'Bank Withdrawal Request')`,
+      [userId, -amountCents]
+    );
+
+    // 4. Create Withdrawal Record
+    await client.query(
+      `INSERT INTO public.withdrawals (user_id, amount_cents, bank_name, account_number, account_name, status)
+       VALUES ($1, $2, $3, $4, $5, 'PENDING')`,
+      [userId, amountCents, bankName, accountNumber, accountName]
+    );
+
+    await client.query('COMMIT');
+
+    // 5. Send Telegram Alert to Admin
+    const { sendAdminAlert } = require('../services/telegram.service'); // Ensure this exists
+    sendAdminAlert(`💸 <b>NEW WITHDRAWAL REQUEST</b>\n\nAmount: ₦${(amountCents/100).toLocaleString()}\nBank: ${bankName}\nAcct No: ${accountNumber}\nAcct Name: ${accountName}\n\nGo to Supabase to process.`);
+
+    return res.status(200).json({ success: true, message: 'Withdrawal request submitted.' });
+
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('[WITHDRAWAL ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to process withdrawal.' });
+  } finally {
+    client.release();
+  }
+});
