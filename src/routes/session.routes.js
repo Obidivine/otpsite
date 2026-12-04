@@ -263,4 +263,39 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
   }
 });
 
+
+// ==========================================
+// POST /api/v1/sessions/:phoneNumber/rate
+// ==========================================
+router.post('/:phoneNumber/rate', authenticateToken, async (req, res) => {
+  const { rating } = req.body;
+  const userId = req.user.id;
+
+  if (!rating || rating < 1 || rating > 5) {
+    return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
+  }
+
+  try {
+    const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
+    if (!session) return res.status(404).json({ error: 'Session not found.' });
+    if (String(session.userId) !== String(userId)) return res.status(403).json({ error: 'Forbidden.' });
+
+    // Check if they already rated this session
+    const existing = await db.query('SELECT id FROM public.reviews WHERE session_id = $1', [session.id]);
+    if (existing.rows.length > 0) {
+      return res.status(400).json({ error: 'You have already rated this session.' });
+    }
+
+    await db.query(
+      'INSERT INTO public.reviews (user_id, session_id, rating) VALUES ($1, $2, $3)',
+      [userId, session.id, rating]
+    );
+
+    return res.status(200).json({ success: true, message: 'Thank you for your feedback!' });
+  } catch (err) {
+    console.error('[RATING ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to submit rating.' });
+  }
+});
+
 module.exports = router;
