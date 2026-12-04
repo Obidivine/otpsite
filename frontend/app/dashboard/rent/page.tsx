@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
-import { Package, Search, HelpCircle, ArrowUpDown, ChevronDown, TrendingUp, ShieldAlert } from 'lucide-react';
+import { Package, Search, HelpCircle, ArrowUpDown, ChevronDown, TrendingUp, ShieldAlert, AlertCircle } from 'lucide-react';
 
 export default function RentPage() {
   return (
