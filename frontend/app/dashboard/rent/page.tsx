@@ -12,7 +12,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
-import { Package, Search, HelpCircle, ArrowUpDown } from 'lucide-react';
+import { Package, Search, HelpCircle, ArrowUpDown, ChevronDown, TrendingUp, ShieldAlert } from 'lucide-react';
 
 export default function RentPage() {
   return (
@@ -36,6 +36,7 @@ function RentContent() {
 
   const catalog = catalogData?.catalog ?? [];
   const balanceCents = balanceData?.balanceCents ?? 0;
+  const [isTipsOpen, setIsTipsOpen] = useState(false);
 
   // Filter AND Sort catalog
   const filteredCatalog = catalog
@@ -87,14 +88,60 @@ function RentContent() {
       </Card>
 
       {/* WARNING BOX */}
-      <div className="bg-blue-950/50 border border-blue-900 rounded-lg p-4 flex gap-3 text-sm">
-        <span className="text-xl">💡</span>
-        <div>
-          <p className="font-semibold text-blue-200 mb-1">OTP Not Arriving?</p>
-          <p className="text-blue-300/80">
-            Please ensure your app (WhatsApp, Telegram, TikTok, etc.) is updated. If you are using a VPN, try turning it off/on or switching to a location that matches the number.
-          </p>
-        </div>
+            {/* FOLDABLE TIPS & INFO BOX */}
+      <div className="bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all">
+        <button 
+          onClick={() => setIsTipsOpen(!isTipsOpen)}
+          className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <span className="text-xl">💡</span>
+            <span className="font-semibold text-white">OTP Not Arriving? Read this first.</span>
+          </div>
+          <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isTipsOpen ? 'rotate-180' : ''}`} />
+        </button>
+        
+        {isTipsOpen && (
+          <div className="px-4 pb-4 pt-0 border-t border-slate-800 text-sm">
+            
+            {/* TIP 1: VPN & UPDATES */}
+            <div className="flex gap-3 mt-4">
+              <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium text-white">VPN & App Updates</p>
+                <p className="text-slate-400 mt-1 text-xs">
+                  Ensure your app (WhatsApp, Telegram, TikTok, etc.) is fully updated. You MUST use a VPN set to the exact country of the number you are renting. If it fails, try switching to a different VPN location.
+                </p>
+              </div>
+            </div>
+
+            {/* TIP 2: SUCCESS RATES */}
+            <div className="flex gap-3 mt-4">
+              <TrendingUp className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium text-white">Success Rate Colors</p>
+                <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-300">
+                  <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-green-500"></span> 80% - 100% (Excellent)</div>
+                  <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span> 65% - 79% (Good)</div>
+                  <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-yellow-500"></span> 50% - 64% (Fair)</div>
+                  <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span> Below 50% (High Risk)</div>
+                </div>
+              </div>
+            </div>
+
+            {/* TIP 3: REFUND POLICY */}
+            <div className="flex gap-3 mt-4 bg-red-950/30 p-3 rounded-md border border-red-900/50">
+              <ShieldAlert className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium text-red-400">Refund Policy</p>
+                <p className="text-red-200/70 mt-1 text-xs">
+                  Refunds are issued automatically only if the session expires without receiving a code, or if you manually cancel after 3 minutes. <strong>Once an OTP code arrives on your screen, the session is completed and refunds are no longer possible.</strong>
+                </p>
+              </div>
+            </div>
+
+          </div>
+        )}
       </div>
       {/* END OF WARNING BOX */}
 
