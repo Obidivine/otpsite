@@ -206,6 +206,34 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         />
       )}
 
+      {/* ADD THIS RATING WIDGET */}
+      {hasOtp && !hasRated && (
+        <Card className="bg-slate-900 border-slate-800 shadow-none mt-4 text-center">
+          <CardContent className="p-6">
+            <h3 className="text-white font-semibold mb-1">How was your experience?</h3>
+            <p className="text-slate-400 text-sm mb-4">Your feedback helps us improve OTP360.</p>
+            <div className="flex justify-center gap-2">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  disabled={isSubmittingRating}
+                  onClick={() => handleRate(star)}
+                  className="p-1 hover:scale-125 transition-transform text-slate-600 hover:text-yellow-400 disabled:opacity-50"
+                >
+                  <Star className="h-8 w-8" />
+                </button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {hasRated && (
+        <div className="text-center mt-4 text-sm text-green-500">
+          ✅ Thanks for rating OTP360!
+        </div>
+      )}
+      
       {/* THE CANCEL BUTTON SECTION */}
       {isActive && (
         <Card className="border-slate-200">
