@@ -175,3 +175,13 @@ export function useRequestWithdrawal() {
     },
   });
 }
+
+export function usePlatformRating() {
+  return useQuery({
+    queryKey: ['platform_rating'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/public/reviews');
+      return data;
+    },
+  });
+}
