@@ -5,7 +5,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useAuthStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Gift, Copy, Check, Share2, Landmark } from 'lucide-react';
+import { Gift, Copy, Check, Share2, Landmark, ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -123,6 +123,40 @@ export default function ReferPage() {
           </CardContent>
         </Card>
       </div>
+
+       {/* WITHDRAWAL DIALOG */}
+      <Dialog open={withdrawDialogOpen} onOpenChange={setWithdrawDialogOpen}>
+        <DialogContent className="bg-slate-900 border-slate-800 text-white">
+          <DialogHeader>
+            <DialogTitle>Withdraw to Bank</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Enter your bank details. We process withdrawals manually within 24 hours.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleWithdraw} className="space-y-4 py-4">
+            <div>
+              <Label className="text-slate-300">Amount (₦)</Label>
+              <Input type="number" required min="5000" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} placeholder="5000" className="bg-slate-950 border-slate-700 text-white" />
+            </div>
+            <div>
+              <Label className="text-slate-300">Bank Name</Label>
+              <Input required value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g., Opay, Palmpay, GTBank" className="bg-slate-950 border-slate-700 text-white" />
+            </div>
+            <div>
+              <Label className="text-slate-300">Account Number</Label>
+              <Input required value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="0123456789" className="bg-slate-950 border-slate-700 text-white" />
+            </div>
+            <div>
+              <Label className="text-slate-300">Account Name</Label>
+              <Input required value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="John Doe" className="bg-slate-950 border-slate-700 text-white" />
+            </div>
+            <Button type="submit" disabled={withdrawMutation.isPending} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold h-11">
+              {withdrawMutation.isPending ? 'Submitting...' : 'Submit Request'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
     </ProtectedRoute>
   );
 }
