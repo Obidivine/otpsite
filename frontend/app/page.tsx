@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { LandingHeader } from '@/components/LandingHeader';
 import { LandingFooter } from '@/components/LandingFooter';
-import { useCatalog } from '@/lib/queries';
+import { useCatalog, usePlatformRating  } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
