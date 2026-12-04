@@ -43,6 +43,7 @@ export default function LandingPage() {
 // Replace the Hero() function in frontend/app/page.tsx with this:
 
 function Hero() {
+  const { data: ratingData } = usePlatformRating();
   return (
     <section className="pt-24 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
       <div className="max-w-7xl mx-auto">
