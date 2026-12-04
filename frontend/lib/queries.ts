@@ -161,3 +161,17 @@ export function useResendNumber() {
     },
   });
 }
+
+export function useRequestWithdrawal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { amountCents: number; bankName: string; accountNumber: string; accountName: string }) => {
+      const res = await api.post('/api/v1/wallet/withdraw', data);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
