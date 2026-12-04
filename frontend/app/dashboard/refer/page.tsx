@@ -102,6 +102,24 @@ export default function ReferPage() {
               </ol>
             </div>
 
+             {/* WITHDRAWAL CARD */}
+      <Card className="bg-slate-900 border-slate-800 shadow-none">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <Landmark className="h-5 w-5 text-green-500" />
+            Withdraw to Bank
+          </CardTitle>
+          <CardDescription className="text-slate-400">
+            Cash out your referral earnings directly to your Opay, Palmpay, or Bank account. (Minimum ₦5,000).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={() => setWithdrawDialogOpen(true)} className="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold">
+            <ArrowUpRight className="h-4 w-4 mr-2" /> Request Withdrawal
+          </Button>
+        </CardContent>
+      </Card>
+
           </CardContent>
         </Card>
       </div>
