@@ -15,6 +15,7 @@ import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { api } from '@/lib/api'; 
 
 export default function SessionPage() {
   return (
@@ -54,6 +55,8 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   const lastOtpCode = useRef<string | null>(null);
   const [copiedNumber, setCopiedNumber] = useState(false);
   const [canCancel, setCanCancel] = useState(false);
+  const [hasRated, setHasRated] = useState(false);
+  const [isSubmittingRating, setIsSubmittingRating] = useState(false);
 
   useEffect(() => {
     if (session?.otp?.code && session.otp.code !== lastOtpCode.current) {
@@ -91,6 +94,19 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       setTimeout(() => setCopiedNumber(false), 2000);
     } catch (err) {
       console.error('Failed to copy:', err);
+    }
+  }
+
+    async function handleRate(rating: number) {
+    setIsSubmittingRating(true);
+    try {
+      await api.post(`/api/v1/sessions/${encodeURIComponent(phoneNumber)}/rate`, { rating });
+      toast.success('Thank you for your feedback! 🌟');
+      setHasRated(true);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Failed to submit rating.');
+    } finally {
+      setIsSubmittingRating(false);
     }
   }
 
