@@ -51,7 +51,7 @@ function DashboardContent() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-black tracking-tight text-white">Dashboard</h1>
         <Link href="/dashboard/rent">
-          <Button className="shadow-sm">
+          <Button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm">
             <Phone className="h-4 w-4 mr-2" />
             Rent a Number
           </Button>
