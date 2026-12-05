@@ -4,7 +4,6 @@
 import { Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { Header } from '@/components/Header';
 import { CountdownTimer } from '@/components/CountdownTimer';
 import { OtpDisplay } from '@/components/OtpDisplay';
 import { useSession, useCancelSession } from '@/lib/queries';
@@ -22,8 +21,8 @@ export default function SessionPage() {
     <ProtectedRoute>
       <Suspense
         fallback={
-          <Card>
-            <CardContent className="p-8 text-center text-slate-500">
+          <Card className="bg-slate-900 border-slate-800">
+            <CardContent className="p-8 text-center text-slate-400">
               Loading session...
             </CardContent>
           </Card>
@@ -97,7 +96,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
     }
   }
 
-    async function handleRate(rating: number) {
+  async function handleRate(rating: number) {
     setIsSubmittingRating(true);
     try {
       await api.post(`/api/v1/sessions/${encodeURIComponent(phoneNumber)}/rate`, { rating });
@@ -124,26 +123,26 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-6 w-16" />
+          <Skeleton className="h-8 w-48 bg-slate-800" />
+          <Skeleton className="h-6 w-16 bg-slate-800" />
         </div>
-        <Skeleton className="h-32 rounded-xl" />
-        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-32 rounded-xl bg-slate-800" />
+        <Skeleton className="h-40 rounded-xl bg-slate-800" />
       </div>
     );
   }
 
   if (error || !session) {
     return (
-      <Card>
+      <Card className="bg-slate-900 border-slate-800">
         <CardContent className="p-8 text-center space-y-4">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto" />
-          <p className="text-slate-700">Session not found or expired.</p>
-          <p className="text-xs text-slate-400 font-mono">
+          <p className="text-slate-300">Session not found or expired.</p>
+          <p className="text-xs text-slate-500 font-mono">
             Looked up: {phoneNumber}
           </p>
           <Link href="/dashboard/rent">
-            <Button>Rent a New Number</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white">Rent a New Number</Button>
           </Link>
         </CardContent>
       </Card>
@@ -160,25 +159,25 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <h1 className="text-2xl font-bold">
+        <h1 className="text-2xl font-bold text-white">
           {isCompleted ? 'OTP Received' : isExpired ? 'Session Expired' : 'Waiting for OTP'}
         </h1>
         {isActive && <CountdownTimer expiresAt={session.expiresAt} />}
       </div>
 
-      <Card>
+      <Card className="bg-slate-900 border-slate-800">
         <CardContent className="p-6">
           <div className="text-xs text-slate-500 mb-2 uppercase tracking-wide">
             Your temporary number
           </div>
           <div className="flex items-center justify-between gap-4">
-            <div className="font-mono text-2xl font-semibold">
+            <div className="font-mono text-2xl font-semibold text-white">
               {phoneNumber}
             </div>
-            <Button variant="outline" size="sm" onClick={copyPhoneNumber}>
+            <Button variant="outline" size="sm" onClick={copyPhoneNumber} className="border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
               {copiedNumber ? (
                 <>
-                  <Check className="h-4 w-4 mr-2" />
+                  <Check className="h-4 w-4 mr-2 text-green-500" />
                   Copied
                 </>
               ) : (
@@ -189,9 +188,9 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
               )}
             </Button>
           </div>
-          <div className="text-xs text-slate-500 mt-3">
+          <div className="text-xs text-slate-400 mt-3">
             Service:{' '}
-            <span className="capitalize font-medium">{session.service}</span> ·
+            <span className="capitalize font-medium text-slate-200">{session.service}</span> ·
             Cost: ₦{(session.costCents / 100).toLocaleString('en-NG')}
           </div>
         </CardContent>
@@ -206,9 +205,9 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         />
       )}
 
-      {/* ADD THIS RATING WIDGET */}
-      {hasOtp && !hasRated && (
-        <Card className="bg-slate-900 border-slate-800 shadow-none mt-4 text-center">
+      {/* RATING WIDGET (Only appears when session is COMPLETED) */}
+      {isCompleted && !hasRated && (
+        <Card className="bg-slate-900 border-slate-800 shadow-none text-center">
           <CardContent className="p-6">
             <h3 className="text-white font-semibold mb-1">How was your experience?</h3>
             <p className="text-slate-400 text-sm mb-4">Your feedback helps us improve OTP360.</p>
@@ -229,23 +228,23 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       )}
 
       {hasRated && (
-        <div className="text-center mt-4 text-sm text-green-500">
+        <div className="text-center text-sm text-green-500 font-medium">
           ✅ Thanks for rating OTP360!
         </div>
       )}
       
-      {/* THE CANCEL BUTTON SECTION */}
+      {/* CANCEL BUTTON SECTION */}
       {isActive && (
-        <Card className="border-slate-200">
+        <Card className="bg-slate-900 border-slate-800">
           <CardContent className="p-6 flex flex-col items-center justify-center text-center space-y-4">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-400">
               Changed your mind? You can cancel this session after 3 minutes to get a refund.
             </p>
             <Button 
               variant={canCancel ? "default" : "secondary"}
               disabled={!canCancel || cancelMutation.isPending}
               onClick={handleCancel}
-              className="w-full sm:w-auto"
+              className={`w-full sm:w-auto ${canCancel ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-slate-800 text-slate-400'}`}
             >
               {cancelMutation.isPending 
                 ? 'Cancelling...' 
@@ -258,9 +257,9 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       )}
 
       {isActive && !hasOtp && (
-        <Card>
+        <Card className="bg-slate-900 border-slate-800">
           <CardContent className="p-8 text-center space-y-3">
-            <div className="flex items-center justify-center gap-2 text-slate-600">
+            <div className="flex items-center justify-center gap-2 text-slate-300">
               <div className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.3s]"></span>
                 <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.15s]"></span>
@@ -268,12 +267,12 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
               </div>
               <span className="font-medium">Waiting for SMS...</span>
             </div>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">
+            <p className="text-sm text-slate-400 max-w-md mx-auto">
               Enter your temporary number on{' '}
-              <span className="capitalize font-medium">{session.service}</span>.
+              <span className="capitalize font-medium text-white">{session.service}</span>.
               The verification code will appear here automatically.
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-500">
               Checking for new messages every 3 seconds
             </p>
           </CardContent>
@@ -281,16 +280,16 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       )}
 
       {isExpired && !hasOtp && (
-        <Card className="border-amber-200 bg-amber-50">
+        <Card className="border-amber-900/50 bg-amber-950/30">
           <CardContent className="p-6 text-center space-y-3">
-            <AlertCircle className="h-8 w-8 text-amber-600 mx-auto" />
-            <p className="font-medium text-amber-900">Session expired</p>
-            <p className="text-sm text-amber-800">
-  No code was received in time. Your ₦
-  {(session.costCents / 100).toLocaleString('en-NG')} has been refunded.
-</p>
+            <AlertCircle className="h-8 w-8 text-amber-500 mx-auto" />
+            <p className="font-medium text-amber-400">Session expired</p>
+            <p className="text-sm text-amber-200/70">
+              No code was received in time. Your ₦
+              {(session.costCents / 100).toLocaleString('en-NG')} has been refunded.
+            </p>
             <Link href="/dashboard/rent">
-              <Button variant="outline" className="mt-2">
+              <Button variant="outline" className="mt-2 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
                 Rent Another Number
               </Button>
             </Link>
@@ -301,7 +300,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       <div className="text-center">
         <Link
           href="/dashboard"
-          className="text-sm text-slate-500 hover:text-slate-700"
+          className="text-sm text-slate-500 hover:text-slate-300 transition-colors"
         >
           ← Back to Dashboard
         </Link>
