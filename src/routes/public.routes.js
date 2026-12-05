@@ -1,23 +1,26 @@
-// src/routes/public.routes.js
 const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
+const authenticateToken = require('../middleware/auth.middleware');
 
-// GET /api/v1/public/reviews
-router.get('/reviews', async (req, res) => {
+router.post('/submit', authenticateToken, async (req, res) => {
+  const { feedbackText, type } = req.body;
+  const userId = req.user.id;
+
+  if (!feedbackText) {
+    return res.status(400).json({ error: 'Feedback text is required.' });
+  }
+
   try {
-    const { rows } = await db.query(
-      'SELECT ROUND(AVG(rating), 1) as average_rating, COUNT(*) as total_reviews FROM public.reviews'
+    await db.query(
+      'INSERT INTO public.reviews (user_id, feedback_text, rating) VALUES ($1, $2, NULL)',
+      [userId, `[${type.toUpperCase()}] ${feedbackText}`]
     );
     
-    // Default to 5.0 if there are no reviews yet
-    const average = rows[0].average_rating || "5.0";
-    const total = rows[0].total_reviews || 0;
-    
-    return res.status(200).json({ average_rating: average, total_reviews: total });
+    return res.status(200).json({ success: true, message: 'Feedback received!' });
   } catch (err) {
-    console.error('[PUBLIC REVIEWS ERROR]:', err.message);
-    return res.status(500).json({ error: 'Failed to fetch reviews.' });
+    console.error('[SUPPORT ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to submit feedback.' });
   }
 });
 
