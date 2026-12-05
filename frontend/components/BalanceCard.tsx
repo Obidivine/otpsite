@@ -32,7 +32,7 @@ export function BalanceCard() {
           Available for new rentals
         </p>
         <Link href="/dashboard/wallet" className="block mt-4">
-          <Button className="w-full bg-white text-black hover:bg-slate-200 font-semibold">
+          <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold">
             Top Up
           </Button>
         </Link>
