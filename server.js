@@ -9,6 +9,7 @@ const catalogRoutes = require('./src/routes/catalog.routes');
 const paymentRoutes = require('./src/routes/payment.routes');
 const webhookRoutes = require('./src/routes/webhook.routes');
 const publicRoutes = require('./src/routes/public.routes');
+const supportRoutes = require('./src/routes/support.routes');
 
 
 const app = express();
@@ -45,6 +46,7 @@ app.use('/api/v1/catalog', catalogRoutes);
 app.use('/api/v1', paymentRoutes);
 app.use('/api/v1/webhooks', webhookRoutes);
 app.use('/api/v1/public', publicRoutes);
+app.use('/api/v1/support', supportRoutes);
 
 // Healthcheck (public)
 app.get('/health', (req, res) => {
