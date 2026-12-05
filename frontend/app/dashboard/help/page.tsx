@@ -2,8 +2,10 @@
 'use client';
 
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'; // <-- CardHeader, CardTitle, CardDescription added here
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner'; // <-- toast added here
+import { api } from '@/lib/api'; // <-- api added here
 import { 
   MessageCircle, 
   Smartphone,
@@ -22,8 +24,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { api } from '@/lib/api';
 
 export default function HelpPage() {
   const [openFaq, setOpenFaq] = useState<string | null>(null);
