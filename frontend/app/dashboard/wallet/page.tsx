@@ -231,7 +231,6 @@ function WalletContent() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      </Dialog>
-    </div>
+      
   );
 }
