@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useBalance, useTransactions, useTopupInit, useTopupCheckout, usePaystackInit, useRequestWithdrawal } from '@/lib/queries';
+import { useBalance, useTransactions, useTopupInit, useTopupCheckout, usePaystackInit } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -45,14 +45,6 @@ function WalletContent() {
   const [customAmount, setCustomAmount] = useState<string>('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Withdrawal State
-  const [withdrawAmount, setWithdrawAmount] = useState('');
-  const [bankName, setBankName] = useState('');
-  const [accountNumber, setAccountNumber] = useState('');
-  const [accountName, setAccountName] = useState('');
-  const [withdrawDialogOpen, setWithdrawDialogOpen] = useState(false);
-  const withdrawMutation = useRequestWithdrawal();
 
   const initMutation = useTopupInit();
   const checkoutMutation = useTopupCheckout();
@@ -110,26 +102,7 @@ function WalletContent() {
     }
   }
 
-  async function handleWithdraw(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await withdrawMutation.mutateAsync({
-        amountCents: Math.round(parseFloat(withdrawAmount) * 100),
-        bankName,
-        accountNumber,
-        accountName
-      });
-      toast.success('Withdrawal request submitted! We will process it shortly.');
-      setWithdrawDialogOpen(false);
-      setWithdrawAmount('');
-      setBankName('');
-      setAccountNumber('');
-      setAccountName('');
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to request withdrawal.');
-    }
-  }
-
+ 
   const amountNaira = `₦${(amountCents / 100).toLocaleString('en-NG')}`;
   const isProcessing = initMutation.isPending || checkoutMutation.isPending;
 
@@ -198,23 +171,7 @@ function WalletContent() {
         </CardContent>
       </Card>
 
-      {/* WITHDRAWAL CARD */}
-      <Card className="bg-slate-900 border-slate-800 shadow-none">
-        <CardHeader>
-          <CardTitle className="text-white flex items-center gap-2">
-            <Landmark className="h-5 w-5 text-green-500" />
-            Withdraw to Bank
-          </CardTitle>
-          <CardDescription className="text-slate-400">
-            Cash out your referral earnings directly to your Opay, Palmpay, or Bank account. (Minimum ₦5,000).
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={() => setWithdrawDialogOpen(true)} className="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold">
-            <ArrowUpRight className="h-4 w-4 mr-2" /> Request Withdrawal
-          </Button>
-        </CardContent>
-      </Card>
+      
 
       {/* TRANSACTION HISTORY */}
       <Card className="bg-slate-900 border-slate-800 shadow-none">
@@ -274,38 +231,6 @@ function WalletContent() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* WITHDRAWAL DIALOG */}
-      <Dialog open={withdrawDialogOpen} onOpenChange={setWithdrawDialogOpen}>
-        <DialogContent className="bg-slate-900 border-slate-800 text-white">
-          <DialogHeader>
-            <DialogTitle>Withdraw to Bank</DialogTitle>
-            <DialogDescription className="text-slate-400">
-              Enter your bank details. We process withdrawals manually within 24 hours.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleWithdraw} className="space-y-4 py-4">
-            <div>
-              <Label className="text-slate-300">Amount (₦)</Label>
-              <Input type="number" required min="5000" value={withdrawAmount} onChange={(e) => setWithdrawAmount(e.target.value)} placeholder="5000" className="bg-slate-950 border-slate-700 text-white" />
-            </div>
-            <div>
-              <Label className="text-slate-300">Bank Name</Label>
-              <Input required value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g., Opay, Palmpay, GTBank" className="bg-slate-950 border-slate-700 text-white" />
-            </div>
-            <div>
-              <Label className="text-slate-300">Account Number</Label>
-              <Input required value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="0123456789" className="bg-slate-950 border-slate-700 text-white" />
-            </div>
-            <div>
-              <Label className="text-slate-300">Account Name</Label>
-              <Input required value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="John Doe" className="bg-slate-950 border-slate-700 text-white" />
-            </div>
-            <Button type="submit" disabled={withdrawMutation.isPending} className="w-full bg-green-600 hover:bg-green-700 text-white font-bold h-11">
-              {withdrawMutation.isPending ? 'Submitting...' : 'Submit Request'}
-            </Button>
-          </form>
-        </DialogContent>
       </Dialog>
     </div>
   );
