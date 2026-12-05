@@ -74,7 +74,7 @@ function Hero() {
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
             <Link href="/signup" className="w-full sm:w-auto">
               <Button size="lg" className="w-full h-14 px-8 text-base bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-900/20">
-                Get Started — From ₦1,000
+                Get Started
               </Button>
             </Link>
             <Link href="/login" className="w-full sm:w-auto">
