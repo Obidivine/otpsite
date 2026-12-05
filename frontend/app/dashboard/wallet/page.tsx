@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ArrowDownCircle, HelpCircle, ArrowUpCircle, Wallet, Banknote, Receipt, ArrowUpRight, Landmark } from 'lucide-react';
+import { ArrowDownCircle, HelpCircle, ArrowUpCircle, Wallet, Banknote, Receipt } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import Link from 'next/link';
 
@@ -102,7 +102,6 @@ function WalletContent() {
     }
   }
 
- 
   const amountNaira = `₦${(amountCents / 100).toLocaleString('en-NG')}`;
   const isProcessing = initMutation.isPending || checkoutMutation.isPending;
 
@@ -110,7 +109,7 @@ function WalletContent() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold text-white">Wallet</h1>
-        <p className="text-slate-400 mt-1">Top up your balance, withdraw earnings, and review history.</p>
+        <p className="text-slate-400 mt-1">Top up your balance and review your history.</p>
       </div>
 
       {/* BALANCE CARD */}
@@ -121,7 +120,7 @@ function WalletContent() {
         </CardHeader>
         <CardContent>
           <div className="text-4xl font-bold text-white">{balanceNaira}</div>
-          <p className="text-xs text-slate-500 mt-1">Available for new rentals & withdrawals</p>
+          <p className="text-xs text-slate-500 mt-1">Available for new rentals</p>
         </CardContent>
       </Card>
 
@@ -170,8 +169,6 @@ function WalletContent() {
           </div>
         </CardContent>
       </Card>
-
-      
 
       {/* TRANSACTION HISTORY */}
       <Card className="bg-slate-900 border-slate-800 shadow-none">
@@ -231,4 +228,6 @@ function WalletContent() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-);
+    </div>
+  );
+}
