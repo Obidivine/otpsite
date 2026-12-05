@@ -7,6 +7,7 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto'); 
 const nodemailer = require('nodemailer');
 const { authLimiter } = require('../middleware/ratelimit.middleware');
+const authenticateToken = require('../middleware/auth.middleware');
 
 // Setup transporter
 const transporter = nodemailer.createTransport({
@@ -179,6 +180,30 @@ router.post('/reset-password', async (req, res) => {
   } catch (err) {
     console.error('[RESET PASSWORD ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to reset password.' });
+  }
+});
+
+// GET /api/v1/auth/referral-stats
+router.get('/referral-stats', authenticateToken, async (req, res) => {
+  try {
+    // Count how many users were referred by this user AND have made a purchase
+    // (has_claimed_referral = true means the referrer got the bonus)
+    const { rows } = await db.query(
+      `SELECT COUNT(*) as count 
+       FROM public.users 
+       WHERE referred_by = $1 AND has_claimed_referral = TRUE`, 
+      [req.user.id]
+    );
+    
+    const referralCount = parseInt(rows[0].count, 10);
+    
+    return res.status(200).json({ 
+      success: true, 
+      referralCount 
+    });
+  } catch (err) {
+    console.error('[REFERRAL STATS ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch referral stats.' });
   }
 });
 
