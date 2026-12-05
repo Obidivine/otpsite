@@ -16,10 +16,14 @@ import {
   RefreshCcw,
   AlertCircle,
   Gift,
-  TrendingUp
+  TrendingUp,
+  Send,
+  MessageSquare
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { api } from '@/lib/api';
 
 export default function HelpPage() {
   const [openFaq, setOpenFaq] = useState<string | null>(null);
@@ -99,6 +103,28 @@ export default function HelpPage() {
 
   const categories = Array.from(new Set(faqs.map(faq => faq.category)));
 
+  const [feedback, setFeedback] = useState('');
+  const [feedbackType, setFeedbackType] = useState<'suggestion' | 'complaint'>('suggestion');
+  const [isSending, setIsSending] = useState(false);
+
+  async function handleFeedbackSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!feedback) return;
+    setIsSending(true);
+    try {
+      await api.post('/api/v1/support/submit', { 
+        feedbackText: feedback, 
+        type: feedbackType 
+      });
+      toast.success('Thank you! Your feedback has been received.');
+      setFeedback('');
+    } catch (err: any) {
+      toast.error('Failed to send feedback. Please try again.');
+    } finally {
+      setIsSending(false);
+    }
+  }
+
   return (
     <ProtectedRoute>
       <div className="max-w-3xl mx-auto space-y-8 pb-12">
@@ -151,6 +177,57 @@ export default function HelpPage() {
             </div>
           </div>
         ))}
+
+        {/* SUGGESTION BOX */}
+        <Card className="bg-slate-900 border-slate-800 shadow-none mt-8">
+          <CardHeader>
+            <CardTitle className="text-white flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-blue-500" />
+              Send us a Suggestion or Complaint
+            </CardTitle>
+            <CardDescription className="text-slate-400">
+              We read every message. Help us build a better OTP360 for you.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+              
+              <div className="flex gap-2">
+                <Button 
+                  type="button" 
+                  onClick={() => setFeedbackType('suggestion')}
+                  className={feedbackType === 'suggestion' ? 'bg-blue-600 text-white' : 'bg-transparent border border-slate-700 text-slate-300 hover:bg-slate-800'}
+                >
+                  Suggestion
+                </Button>
+                <Button 
+                  type="button" 
+                  onClick={() => setFeedbackType('complaint')}
+                  className={feedbackType === 'complaint' ? 'bg-red-600 text-white' : 'bg-transparent border border-slate-700 text-slate-300 hover:bg-slate-800'}
+                >
+                  Complaint
+                </Button>
+              </div>
+
+              <textarea
+                required
+                rows={4}
+                value={feedback}
+                onChange={(e) => setFeedback(e.target.value)}
+                placeholder={
+                  feedbackType === 'suggestion' 
+                    ? "What feature do you want us to add? e.g., 'I would love it if you added PayPal numbers.'" 
+                    : "What went wrong? e.g., 'My last WhatsApp number didn't work, but I got a refund.'"
+                }
+                className="w-full bg-slate-950 border border-slate-700 text-white rounded-lg p-3 text-sm focus:outline-none focus:border-blue-500 placeholder:text-slate-600"
+              />
+
+              <Button type="submit" disabled={isSending || !feedback} className="w-full bg-white text-black hover:bg-slate-200 font-semibold">
+                {isSending ? 'Sending...' : 'Submit Feedback'}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
 
         {/* Contact Section */}
         <Card className="bg-blue-950/50 border-blue-900 shadow-none mt-8">
