@@ -185,3 +185,13 @@ export function usePlatformRating() {
     },
   });
 }
+
+export function useReferralStats() {
+  return useQuery({
+    queryKey: ['referral_stats'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/auth/referral-stats');
+      return data;
+    },
+  });
+}
