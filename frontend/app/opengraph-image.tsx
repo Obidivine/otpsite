@@ -1,7 +1,6 @@
 // frontend/app/opengraph-image.tsx
 import { ImageResponse } from 'next/og';
 
-export const runtime = 'edge';
 export const alt = 'OTP360 - Foreign numbers for OTP verification';
 export const size = {
   width: 1200,
