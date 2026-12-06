@@ -10,6 +10,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.otp360.store'),
   title: 'OTP360 | Buy Foreign Numbers for OTP Verification',
   description: 'Get verification numbers at cheap rates. US/UK WhatsApp from ₦2,200, Signal from ₦1,850, Telegram from ₦1,950. Pay in Naira, receive codes instantly.',
   
