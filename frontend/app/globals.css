@@ -130,3 +130,15 @@
     @apply font-sans tracking-tight;
   }
 }
+
+/* Fix for Radix UI Select scrolling on mobile */
+[data-slot="select-content"] {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+/* Ensure the viewport inside the select also scrolls */
+[data-radix-select-viewport] {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
