@@ -20,18 +20,21 @@ export default async function Image() {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#020617', // Your slate-950 background
+          backgroundColor: '#020617', // Deep slate-950
           color: 'white',
           fontFamily: 'sans-serif',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 40 }}>
-          <span style={{ fontSize: 80, fontWeight: 900 }}>OTP360</span>
-          <span style={{ fontSize: 80, fontWeight: 900, color: '#3b82f6' }}>.store</span>
+          <span style={{ fontSize: 80, fontWeight: 900, letterSpacing: '-0.05em' }}>OTP360</span>
+          <span style={{ fontSize: 80, fontWeight: 900, color: '#3b82f6', letterSpacing: '-0.05em' }}>.store</span>
         </div>
-        <div style={{ fontSize: 40, color: '#94a3b8', textAlign: 'center', maxWidth: 800 }}>
-          Foreign phone numbers for OTP verification. Pay in Naira, get codes in seconds.
+        <div style={{ fontSize: 36, color: '#94a3b8', textAlign: 'center', maxWidth: 800, lineHeight: 1.4 }}>
+          Foreign phone numbers for OTP verification. Pay in Naira, receive codes in seconds.
         </div>
+        
+        {/* Subtle blue glow bar at the bottom */}
+        <div style={{ position: 'absolute', bottom: 0, width: '100%', height: 8, backgroundColor: '#3b82f6' }}></div>
       </div>
     ),
     {
