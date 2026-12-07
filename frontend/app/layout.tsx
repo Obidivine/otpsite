@@ -16,6 +16,9 @@ export const metadata: Metadata = {
   
 verification: {
     google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6-RosNLEbVIyaqA', // e.g., 'abc123xyz'
+    other: {
+      'msvalidate.01': 'E4802F8828F01C2180201DE02A5E9D81', // <-- ADD THIS
+    },
   }, 
   openGraph: {
     title: 'OTP360 | Cheap Foreign Numbers for OTP',
