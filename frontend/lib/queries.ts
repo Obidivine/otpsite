@@ -221,3 +221,12 @@ export function useBuyProduct() {
     },
   });
 }
+
+export function useCustomRequest() {
+  return useMutation({
+    mutationFn: async (data: { type: string; platform?: string; details?: string; whatsappNumber: string }) => {
+      const res = await api.post('/api/v1/products/custom-request', data);
+      return res.data;
+    },
+  });
+}
