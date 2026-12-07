@@ -14,8 +14,14 @@ import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const BRANDS = ['All', 'NordVPN', 'ExpressVPN', 'PIA VPN', 'Avast VPN'];
-const DURATIONS = ['All', '7 Days', '1 Month', '3 Months', '6 Months', '1 Year'];
-
+const DURATIONS = [
+  'All', 
+  '7 Days', 
+  'Days to 1 Month', 
+  '1 Month to 3 Months', 
+  '3 Months to 6 Months', 
+  '1 Year + Upward'
+];
 export default function VpnPage() {
   return (
     <ProtectedRoute>
