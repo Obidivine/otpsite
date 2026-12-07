@@ -178,7 +178,7 @@ function VpnContent() {
           <DialogHeader>
             <DialogTitle>Complete Your Purchase</DialogTitle>
             <DialogDescription className="text-slate-400">
-              Your VPN log will be delivered manually. Where should we send it?
+              Your VPN login will be delivered to your preferred email or WhatsApp in the next 1–10 minutes. Where would you like us to send it?
             </DialogDescription>
           </DialogHeader>
           
