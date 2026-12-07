@@ -13,6 +13,7 @@ import {
   MessageCircle, 
   LogOut,
   PlusCircle,
+  Shield,
   Gift // <-- Added Gift icon for referrals
 } from 'lucide-react';
 
@@ -29,14 +30,14 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
 
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U';
 
-  const navItems = [
-    { name: 'Dashboard', href: '/dashboard', icon: User },
-    { name: 'Rent a Number', href: '/dashboard/rent', icon: Phone },
-    { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
-    { name: 'Wallet & Transactions', href: '/dashboard/wallet', icon: Wallet },
-    { name: 'Session History', href: '/dashboard/history', icon: History },
-    { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift }, // <-- NEW LINK
-  ];
+ const navItems = [
+  { name: 'Dashboard', href: '/dashboard', icon: User },
+  { name: 'OTP Numbers', href: '/dashboard/rent', icon: Phone },
+  { name: 'VPN Accounts', href: '/dashboard/vpn', icon: Shield }, // <-- NEW
+  { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
+  { name: 'Session History', href: '/dashboard/history', icon: History },
+  { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift },
+];
 
   const bottomItems = [
     { name: 'About Us', href: '/about', icon: Info },
