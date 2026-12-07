@@ -195,3 +195,29 @@ export function useReferralStats() {
     },
   });
 }
+
+
+export function useProducts(category: string) {
+  return useQuery({
+    queryKey: ['products', category],
+    queryFn: async () => {
+      const { data } = await api.get(`/api/v1/products?category=${category}`);
+      return data;
+    },
+    enabled: !!category,
+  });
+}
+
+export function useBuyProduct() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { productId: string; deliveryEmail: string; deliveryWhatsapp: string }) => {
+      const res = await api.post('/api/v1/products/buy', data);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
