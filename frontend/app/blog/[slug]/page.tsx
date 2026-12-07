@@ -3,9 +3,7 @@ import Link from 'next/link';
 import { LandingHeader } from '@/components/LandingHeader';
 import { LandingFooter } from '@/components/LandingFooter';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
-
-
-export const dynamic = 'force-dynamic'; // <-- ADD THIS LINE
+export const dynamic = 'force-dynamic';
 
 
 // 1. The Database of your blog posts (You can edit this anytime)
