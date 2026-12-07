@@ -13,8 +13,10 @@ import {
   MessageCircle, 
   LogOut,
   PlusCircle,
+  Gift,
   Shield,
-  Gift // <-- Added Gift icon for referrals
+  Users,      // <-- Add this
+  TrendingUp  // <-- Add this
 } from 'lucide-react';
 
 export function Sidebar({ onClose }: { onClose?: () => void }) {
