@@ -74,4 +74,32 @@ router.post('/buy', authenticateToken, async (req, res) => {
   }
 });
 
+
+// POST /api/v1/products/custom-request
+router.post('/custom-request', authenticateToken, async (req, res) => {
+  const { type, platform, details, whatsappNumber } = req.body;
+  const userId = req.user.id;
+
+  if (!whatsappNumber) {
+    return res.status(400).json({ error: 'WhatsApp number is required.' });
+  }
+
+  try {
+    await db.query(
+      `INSERT INTO public.custom_requests (user_id, type, platform, details, whatsapp_number) 
+       VALUES ($1, $2, $3, $4, $5)`,
+      [userId, type, platform || null, details || null, whatsappNumber]
+    );
+
+    // Send Telegram Alert
+    const { sendAdminAlert } = require('../services/telegram.service');
+    sendAdminAlert(`📩 <b>NEW CUSTOM REQUEST</b>\n\nType: ${type}\nPlatform: ${platform || 'N/A'}\nDetails: ${details || 'N/A'}\nWhatsApp: ${whatsappNumber}\n\nReach out to close the deal! 🚀`);
+
+    return res.status(200).json({ success: true, message: 'Request received. An agent will contact you shortly.' });
+  } catch (err) {
+    console.error('[CUSTOM REQUEST ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to submit request.' });
+  }
+});
+
 module.exports = router;
