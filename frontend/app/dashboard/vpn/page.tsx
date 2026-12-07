@@ -13,7 +13,7 @@ import { Shield, Search, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
-const BRANDS = ['All', 'NordVPN', 'ExpressVPN', 'PIA VPN', 'Avast VPN'];
+const BRANDS = ['All', 'NordVPN', 'ExpressVPN', 'PIA VPN', 'Avast VPN', 'HMA VPN'];
 const DURATIONS = [
   'All', 
   '7 Days', 
