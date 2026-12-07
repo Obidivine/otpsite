@@ -33,7 +33,9 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
  const navItems = [
   { name: 'Dashboard', href: '/dashboard', icon: User },
   { name: 'OTP Numbers', href: '/dashboard/rent', icon: Phone },
-  { name: 'VPN Accounts', href: '/dashboard/vpn', icon: Shield }, // <-- NEW
+  { name: 'VPN Accounts', href: '/dashboard/vpn', icon: Shield },
+    { name: 'Social Accounts', href: '/dashboard/socials', icon: Users },
+   { name: 'Boosting', href: '/dashboard/boost', icon: TrendingUp },
   { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
   { name: 'Session History', href: '/dashboard/history', icon: History },
   { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift },
