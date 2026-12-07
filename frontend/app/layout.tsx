@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   description: 'Get verification numbers at cheap rates. US/UK WhatsApp from ₦2,200, Signal from ₦1,850, Telegram from ₦1,950. Pay in Naira, receive codes instantly.',
   
 verification: {
-    google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6', // e.g., 'abc123xyz'
-  },
+    google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6-RosNLEbVIyaqA', // e.g., 'abc123xyz'
+  }, 
   openGraph: {
     title: 'OTP360 | Cheap Foreign Numbers for OTP',
     description: 'Foreign WhatsApp from ₦2,200, Signal from ₦1,850, Telegram from ₦1,950. Pay in Naira and get your code instantly.',
