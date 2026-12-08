@@ -32,7 +32,7 @@ function DashboardContent() {
   const products = [
     {
       title: 'OTP Virtual Numbers',
-      desc: 'Rent foreign numbers for WhatsApp, Telegram, TikTok, and more. Instant delivery.',
+      desc: 'Get foreign numbers for WhatsApp, Telegram, TikTok, and more. Instant delivery.',
       icon: Phone,
       href: '/dashboard/rent',
       color: 'text-blue-500',
@@ -40,7 +40,7 @@ function DashboardContent() {
       border: 'border-blue-900/50',
     },
     {
-      title: 'VPN Accounts',
+      title: 'VPN Logs',
       desc: 'Secure, high-speed VPN logs for personal and business use.',
       icon: Shield,
       href: '/dashboard/vpn', // We will create this next
