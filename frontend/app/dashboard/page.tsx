@@ -49,7 +49,7 @@ function DashboardContent() {
       border: 'border-green-900/50',
     },
     {
-      title: 'Social Media Accounts',
+      title: 'Social Media Accounts & LOGS',
       desc: 'Aged accounts for Instagram, Facebook, and Twitter to kickstart your business.',
       icon: Users,
       href: '/dashboard/socials', // We will create this next
