@@ -22,6 +22,7 @@ const PLATFORMS = [
   { id: 'tiktok', label: 'TikTok' },
   { id: 'textnow', label: 'TextNow' },
   { id: 'others', label: 'Others' },
+  { id: 'tools', label: 'Tools & update🔧👤' },
 ];
 
 export default function SocialsPage() {
@@ -212,7 +213,7 @@ function SocialsContent() {
           <DialogHeader>
             <DialogTitle>Complete Your Purchase</DialogTitle>
             <DialogDescription className="text-slate-400">
-              Your login details will be delivered manually. Where should we send them?
+              Your VPN login will be delivered to your preferred email 📩or WhatsApp 📲 in the next 1–10 minutes. Where would you like us to send it?
             </DialogDescription>
           </DialogHeader>
           
