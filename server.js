@@ -11,6 +11,7 @@ const webhookRoutes = require('./src/routes/webhook.routes');
 const publicRoutes = require('./src/routes/public.routes');
 const supportRoutes = require('./src/routes/support.routes');
 const productRoutes = require('./src/routes/product.routes');
+const socialRoutes = require('./src/routes/social.routes');
 
 const app = express();
 app.set('trust proxy', 1); // Trust Railway's proxy for rate limiting
@@ -48,6 +49,7 @@ app.use('/api/v1/webhooks', webhookRoutes);
 app.use('/api/v1/public', publicRoutes);
 app.use('/api/v1/support', supportRoutes);
 app.use('/api/v1/products', productRoutes);
+app.use('/api/v1/social-logs', socialRoutes);
 
 // Healthcheck (public)
 app.get('/health', (req, res) => {
