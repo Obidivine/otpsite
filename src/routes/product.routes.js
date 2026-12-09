@@ -53,12 +53,12 @@ router.post('/buy', authenticateToken, async (req, res) => {
     // We don't mark the VPN as unavailable because you have infinite stock from your plug
     // But for Social Accounts (unique items), we would mark it unavailable.
     
-    await client.query(
-      `INSERT INTO public.orders (user_id, product_id, delivery_email, delivery_whatsapp) 
+        await client.query(
+      `INSERT INTO public.orders (user_id, item_id, delivery_email, delivery_whatsapp) 
        VALUES ($1, $2, $3, $4)`,
       [userId, productId, deliveryEmail, deliveryWhatsapp]
     );
-
+    
     await client.query('COMMIT');
 
     // Telegram Alert
