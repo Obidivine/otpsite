@@ -213,7 +213,7 @@ function SocialsContent() {
           <DialogHeader>
             <DialogTitle>Complete Your Purchase</DialogTitle>
             <DialogDescription className="text-slate-400">
-              Your VPN login will be delivered to your preferred email 📩or WhatsApp 📲 in the next 1–10 minutes. Where would you like us to send it?
+              Your login details will be delivered to your preferred email 📩or WhatsApp 📲 in the next 1–10 minutes. Where would you like us to send it?
             </DialogDescription>
           </DialogHeader>
           
