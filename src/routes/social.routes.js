@@ -30,7 +30,11 @@ router.post('/buy', authenticateToken, async (req, res) => {
     const log = logRes.rows[0];
 
     const userRes = await client.query('SELECT balance_cents FROM public.users WHERE id = $1 FOR UPDATE', [userId]);
-    if (userRes.rows[0].balance_cents < log.price_cents) throw new Error('Insufficient wallet balance.');
+   console.log(`[DEBUG] User Balance: ${userRes.rows[0].balance_cents} | Product Price: ${log.price_cents}`); // <-- ADD THIS
+
+if (userRes.rows[0].balance_cents < log.price_cents) {
+  throw new Error(`Insufficient wallet balance. You have ₦${(userRes.rows[0].balance_cents/100).toFixed(2)} but need ₦${(log.price_cents/100).toFixed(2)}.`);
+}
 
     await client.query('UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2', [log.price_cents, userId]);
     
