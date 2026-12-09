@@ -52,12 +52,11 @@ if (userBalance < productPrice) {
         await client.query('UPDATE public.social_logs SET stock_count = stock_count - 1 WHERE id = $1', [logId]);
     }
 
-    await client.query(
-      `INSERT INTO public.orders (user_id, product_id, delivery_email, delivery_whatsapp) 
+        await client.query(
+      `INSERT INTO public.orders (user_id, item_id, delivery_email, delivery_whatsapp) 
        VALUES ($1, $2, $3, $4)`,
       [userId, logId, deliveryEmail, deliveryWhatsapp]
     );
-
     await client.query('COMMIT');
 
     // Telegram Alert
