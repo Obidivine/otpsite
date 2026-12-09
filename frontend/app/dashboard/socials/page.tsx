@@ -110,12 +110,12 @@ function SocialsContent() {
       </div>
 
       {/* PLATFORM FILTER BUTTONS */}
-      <div className="flex overflow-x-auto pb-2 gap-2 scrollbar-hide">
+      <div className="flex flex-wrap gap-2">
         {PLATFORMS.map((p) => (
           <Button
             key={p.id}
             onClick={() => setActivePlatform(p.id)}
-            className={`rounded-full whitespace-nowrap px-6 ${
+            className={`rounded-full px-5 py-1.5 h-auto text-sm ${
               activePlatform === p.id 
                 ? 'bg-blue-600 text-white' 
                 : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
