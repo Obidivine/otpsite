@@ -41,10 +41,10 @@ if (userBalance < productPrice) {
 
     await client.query('UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2', [log.price_cents, userId]);
     
-    await client.query(
-      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-       VALUES ($1, $2, 'PURCHASE', 'soc_' || $3, 'COMPLETED', $4)`,
-      [userId, -log.price_cents, logId, `Purchase: ${log.title}`]
+        await client.query(
+      `INSERT INTO public.orders (user_id, item_id, delivery_email, delivery_whatsapp) 
+       VALUES ($1, $2, $3, $4)`,
+      [userId, logId, deliveryEmail, deliveryWhatsapp]
     );
 
     // Decrease stock
