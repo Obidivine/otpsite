@@ -230,3 +230,27 @@ export function useCustomRequest() {
     },
   });
 }
+
+export function useSocialLogs() {
+  return useQuery({
+    queryKey: ['social_logs'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/social-logs');
+      return data;
+    },
+  });
+}
+
+export function useBuySocialLog() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (data: { logId: string; deliveryEmail: string; deliveryWhatsapp: string }) => {
+      const res = await api.post('/api/v1/social-logs/buy', data);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
