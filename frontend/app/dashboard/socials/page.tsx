@@ -1,90 +1,262 @@
 // frontend/app/dashboard/socials/page.tsx
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { useCustomRequest } from '@/lib/queries';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useSocialLogs, useBuySocialLog, useBalance } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Users, Construction } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Users, Search, ShoppingCart, Link as LinkIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
+
+const PLATFORMS = [
+  { id: 'all', label: 'All' },
+  { id: 'facebook', label: 'Facebook' },
+  { id: 'instagram', label: 'Instagram' },
+  { id: 'email', label: 'Mail / Email' },
+  { id: 'tiktok', label: 'TikTok' },
+  { id: 'textnow', label: 'TextNow' },
+  { id: 'others', label: 'Others' },
+];
 
 export default function SocialsPage() {
-  const [platform, setPlatform] = useState('');
-  const [details, setDetails] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const requestMutation = useCustomRequest();
+  return (
+    <ProtectedRoute>
+      <Suspense fallback={<div className="p-8 text-center text-slate-500">Loading Store...</div>}>
+        <SocialsContent />
+      </Suspense>
+    </ProtectedRoute>
+  );
+}
 
-  async function handleSubmit(e: React.FormEvent) {
+function SocialsContent() {
+  const { data: logsData, isLoading } = useSocialLogs();
+  const { data: balanceData } = useBalance();
+  const buyMutation = useBuySocialLog();
+
+  const [activePlatform, setActivePlatform] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const [selectedLog, setSelectedLog] = useState<any>(null);
+  const [deliveryEmail, setDeliveryEmail] = useState('');
+  const [deliveryWhatsapp, setDeliveryWhatsapp] = useState('');
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const balanceCents = balanceData?.balanceCents ?? 0;
+  const logs = logsData?.logs ?? [];
+
+  // Filter Logic
+  const filteredLogs = logs.filter((log: any) => {
+    const matchPlatform = activePlatform === 'all' || log.platform === activePlatform;
+    const matchSearch = log.title.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchPlatform && matchSearch;
+  });
+
+  // Group Logic for "View All"
+  const displayLogs = activePlatform === 'all' && !searchQuery
+    ? filteredLogs.slice(0, 12) // Show a mix of 12 products on default view
+    : filteredLogs;
+
+  function handleBuyClick(log: any) {
+    if (balanceCents < log.price_cents) {
+      toast.error(`Insufficient balance. You need ₦${(log.price_cents / 100).toLocaleString()}.`);
+      return;
+    }
+    setSelectedLog(log);
+    setDialogOpen(true);
+  }
+
+  async function handleConfirmPurchase(e: React.FormEvent) {
     e.preventDefault();
+    if (!selectedLog) return;
+
     try {
-      await requestMutation.mutateAsync({
-        type: 'Social Account',
-        platform,
-        details,
-        whatsappNumber: whatsapp,
+      await buyMutation.mutateAsync({
+        logId: selectedLog.id,
+        deliveryEmail,
+        deliveryWhatsapp,
       });
-      toast.success('Request submitted! Our agent will reach out on WhatsApp shortly.');
-      setPlatform('');
-      setDetails('');
-      setWhatsapp('');
+      toast.success('Purchase successful! Check your email/WhatsApp shortly.');
+      setDialogOpen(false);
+      setDeliveryEmail('');
+      setDeliveryWhatsapp('');
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to submit request.');
+      toast.error(err.response?.data?.error || 'Failed to complete purchase.');
     }
   }
 
   return (
-    <ProtectedRoute>
-      <div className="max-w-3xl mx-auto space-y-6 pb-12">
-        <div>
-          <h1 className="text-3xl font-black text-white tracking-tight flex items-center gap-2">
-            <Users className="h-8 w-8 text-purple-500" />
-            Premium Social Accounts
+    <div className="space-y-8 max-w-7xl mx-auto pb-12">
+      
+      {/* HERO BANNER */}
+      <div className="bg-gradient-to-r from-slate-900 to-slate-800 border border-slate-700 rounded-2xl p-8 sm:p-12 text-center relative overflow-hidden">
+        <div className="relative z-10">
+          <h1 className="text-3xl sm:text-4xl font-black text-white mb-4">
+            Premium Social Media Logs 🚀
           </h1>
-          <p className="text-slate-400 mt-1">Aged accounts for business, creators, and influencers.</p>
+          <p className="text-slate-300 max-w-2xl mx-auto mb-6">
+            Aged accounts, verified emails, and high-follower profiles for your business and personal use. Instant delivery, fully secure.
+          </p>
         </div>
-
-        {/* CONSTRUCTION BANNER */}
-        <div className="bg-amber-950/50 border border-amber-900 rounded-xl p-4 flex gap-3">
-          <Construction className="h-6 w-6 text-amber-500 shrink-0 mt-0.5" />
-          <div>
-            <h3 className="font-bold text-amber-400">Under Construction 🚧</h3>
-            <p className="text-sm text-amber-200/70 mt-1">
-              Our automated catalogue is launching soon. But if you need an account right now, fill the form below and a live agent will source it for you immediately.
-            </p>
-          </div>
+        {/* Decorative background logos (using text icons for CSS simplicity) */}
+        <div className="absolute top-0 left-0 w-full h-full opacity-10 flex flex-wrap gap-8 justify-center items-center pointer-events-none text-6xl">
+          <span>📘</span><span>📸</span><span>🎵</span><span>📧</span><span>📱</span>
         </div>
-
-        <Card className="bg-slate-900 border-slate-800 shadow-none">
-          <CardHeader>
-            <CardTitle className="text-white">Request an Account</CardTitle>
-            <CardDescription className="text-slate-400">
-              Tell us what you need and how to reach you.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Label className="text-slate-300">Platform</Label>
-                <Input required value={platform} onChange={(e) => setPlatform(e.target.value)} placeholder="e.g., Instagram, TikTok, Facebook" className="bg-slate-950 border-slate-700 text-white mt-1" />
-              </div>
-              <div>
-                <Label className="text-slate-300">Account Details / Requirements</Label>
-                <textarea required value={details} onChange={(e) => setDetails(e.target.value)} placeholder="e.g., 2018 account with 10k followers, active for 2 years..." className="w-full bg-slate-950 border border-slate-700 text-white rounded-lg p-3 text-sm focus:outline-none focus:border-blue-500 mt-1 min-h-[100px]" />
-              </div>
-              <div>
-                <Label className="text-slate-300">Your WhatsApp Number</Label>
-                <Input required value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="+234..." className="bg-slate-950 border-slate-700 text-white mt-1" />
-              </div>
-              <Button type="submit" disabled={requestMutation.isPending} className="w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold">
-                {requestMutation.isPending ? 'Submitting...' : 'Submit Request'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
       </div>
-    </ProtectedRoute>
+
+      {/* PLATFORM FILTER BUTTONS */}
+      <div className="flex overflow-x-auto pb-2 gap-2 scrollbar-hide">
+        {PLATFORMS.map((p) => (
+          <Button
+            key={p.id}
+            onClick={() => setActivePlatform(p.id)}
+            className={`rounded-full whitespace-nowrap px-6 ${
+              activePlatform === p.id 
+                ? 'bg-blue-600 text-white' 
+                : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            {p.label}
+          </Button>
+        ))}
+      </div>
+
+      {/* SEARCH BAR */}
+      <div className="relative">
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+        <Input
+          placeholder="Search Facebook USA, Instagram 0 posts, Hotmail..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="pl-12 h-12 bg-slate-900 border-slate-700 text-white placeholder:text-slate-500 text-lg rounded-xl"
+        />
+      </div>
+
+      {/* PRODUCT GRID */}
+      {isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} className="h-48 rounded-xl bg-slate-800" />)}
+        </div>
+      ) : displayLogs.length === 0 ? (
+        <div className="text-center py-20 bg-slate-900 rounded-xl border border-slate-800">
+          <Users className="h-12 w-12 text-slate-600 mx-auto mb-4" />
+          <h3 className="text-lg font-medium text-white">No logs found</h3>
+          <p className="text-slate-400 mt-1">Try adjusting your search or platform filter.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {displayLogs.map((log: any) => (
+            <Card key={log.id} className="bg-slate-900 border-slate-800 hover:border-slate-700 transition-colors flex flex-col">
+              <CardContent className="p-5 flex-1 flex flex-col">
+                <div className="flex justify-between items-start mb-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-blue-500 bg-blue-950/50 px-2 py-1 rounded">
+                    {log.platform}
+                  </span>
+                  <span className="text-xs text-slate-500">{log.stock_count} in stock</span>
+                </div>
+                
+                <h3 className="text-sm font-bold text-white mb-4 leading-snug flex-1">
+                  {log.title}
+                </h3>
+                
+                <div className="flex items-center justify-between mt-auto pt-4 border-t border-slate-800">
+                  <div className="text-xl font-bold text-white">
+                    ₦{(log.price_cents / 100).toLocaleString()}
+                  </div>
+                  <Button 
+                    onClick={() => handleBuyClick(log)}
+                    className="bg-white text-black hover:bg-slate-200 font-semibold"
+                  >
+                    <ShoppingCart className="h-4 w-4 mr-2" /> Buy Now
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* CROSS-LINKS AT THE BOTTOM */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-8 border-t border-slate-800">
+        <Link href="/dashboard/rent" className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-blue-500 transition-colors flex items-center gap-3">
+           <div className="p-2 bg-blue-950 rounded-full text-blue-500"><LinkIcon className="h-5 w-5" /></div>
+           <div>
+             <p className="text-white font-semibold text-sm">Need a number?</p>
+             <p className="text-xs text-slate-400">Rent OTP Numbers</p>
+           </div>
+        </Link>
+        <Link href="/dashboard/vpn" className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-green-500 transition-colors flex items-center gap-3">
+           <div className="p-2 bg-green-950 rounded-full text-green-500"><LinkIcon className="h-5 w-5" /></div>
+           <div>
+             <p className="text-white font-semibold text-sm">Need a VPN?</p>
+             <p className="text-xs text-slate-400">Buy VPN Logs</p>
+           </div>
+        </Link>
+        <Link href="/dashboard/boost" className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-amber-500 transition-colors flex items-center gap-3">
+           <div className="p-2 bg-amber-950 rounded-full text-amber-500"><LinkIcon className="h-5 w-5" /></div>
+           <div>
+             <p className="text-white font-semibold text-sm">Need followers?</p>
+             <p className="text-xs text-slate-400">Boost Your Account</p>
+           </div>
+        </Link>
+      </div>
+
+      {/* PURCHASE DIALOG */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="bg-slate-900 border-slate-800 text-white">
+          <DialogHeader>
+            <DialogTitle>Complete Your Purchase</DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Your login details will be delivered manually. Where should we send them?
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedLog && (
+            <div className="bg-slate-950 p-4 rounded-lg my-2 border border-slate-800 flex justify-between items-center">
+               <span className="font-semibold text-white text-sm line-clamp-2">{selectedLog.title}</span>
+               <span className="font-bold text-green-500 whitespace-nowrap ml-2">₦{(selectedLog.price_cents / 100).toLocaleString()}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleConfirmPurchase} className="space-y-4">
+            <div>
+              <Label className="text-slate-300">Email Address (Required)</Label>
+              <Input
+                type="email"
+                required
+                value={deliveryEmail}
+                onChange={(e) => setDeliveryEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="bg-slate-950 border-slate-700 text-white mt-1"
+              />
+            </div>
+            <div>
+              <Label className="text-slate-300">WhatsApp Number (Optional)</Label>
+              <Input
+                type="tel"
+                value={deliveryWhatsapp}
+                onChange={(e) => setDeliveryWhatsapp(e.target.value)}
+                placeholder="+234..."
+                className="bg-slate-950 border-slate-700 text-white mt-1"
+              />
+            </div>
+
+            <DialogFooter className="mt-6 flex-col sm:flex-row gap-2">
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)} className="border-slate-700 text-slate-300">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={buyMutation.isPending} className="bg-blue-600 hover:bg-blue-700 text-white">
+                {buyMutation.isPending ? 'Processing...' : 'Pay with Wallet'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
