@@ -1,5 +1,6 @@
 // frontend/app/blog/[slug]/page.tsx
-'use client'; // <-- THIS IS THE MAGIC FIX
+'use client';
+export const instant = false;
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation'; // <-- Import this instead of using props
