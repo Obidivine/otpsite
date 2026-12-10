@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Users, Search, ShoppingCart, Link as LinkIcon } from 'lucide-react';
+import { Users, Search, ShoppingCart, ChevronDown, ShieldCheck, Youtube, Link as LinkIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
@@ -47,6 +47,7 @@ function SocialsContent() {
   const [deliveryEmail, setDeliveryEmail] = useState('');
   const [deliveryWhatsapp, setDeliveryWhatsapp] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   const balanceCents = balanceData?.balanceCents ?? 0;
   const logs = logsData?.logs ?? [];
@@ -108,6 +109,69 @@ function SocialsContent() {
         <div className="absolute top-0 left-0 w-full h-full opacity-10 flex flex-wrap gap-8 justify-center items-center pointer-events-none text-6xl">
           <span>📘</span><span>📸</span><span>🎵</span><span>📧</span><span>📱</span>
         </div>
+      </div>
+
+          {/* 2FA LOGIN GUIDE BANNER */}
+      <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <button 
+          onClick={() => setIsGuideOpen(!isGuideOpen)}
+          className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-800/50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-green-950/50 rounded-full text-green-500 border border-green-900/50">
+              <ShieldCheck className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-white">How to Login (2FA Guide)</h3>
+              <p className="text-xs text-slate-400">Don't know how to use the 2FA key? Click here.</p>
+            </div>
+          </div>
+          <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isGuideOpen ? 'rotate-180' : ''}`} />
+        </button>
+
+        {isGuideOpen && (
+          <div className="px-4 pb-6 pt-2 border-t border-slate-800 text-sm text-slate-300 space-y-4">
+            
+            <div className="bg-blue-950/30 border border-blue-900/50 rounded-lg p-4 mb-4">
+              <p className="text-blue-400 font-semibold mb-1">⚠️ Important: Turn on your VPN first!</p>
+              <p className="text-blue-200/70 text-xs">If the account is from the US or UK, your VPN must be set to that country before you even open the app. Otherwise, the platform will lock the account for "suspicious activity."</p>
+            </div>
+
+            <ol className="list-decimal list-inside space-y-3 ml-1 text-slate-400">
+              <li>
+                <strong className="text-white">Enter Credentials:</strong> Open the app and enter the Username and Password you received.
+              </li>
+              <li>
+                <strong className="text-white">Generate 2FA Code:</strong> When asked for a 2FA/verification code, go to <a href="https://2fa.live" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">2fa.live</a> on your browser. Paste the long 2FA Key you received into the box and click <strong>Submit</strong>. Copy the 6-digit code it generates.
+              </li>
+              <li>
+                <strong className="text-white">Log In:</strong> Paste the 6-digit code into the app to log in.
+              </li>
+              <li>
+                <strong className="text-red-400">CRITICAL - Secure the Account:</strong> Once you are inside, immediately go to Settings and change the Password and the 2FA Key to your own personal ones.
+              </li>
+              <li>
+                <strong className="text-white">Warm Up:</strong> Don't post immediately. Scroll through the feed for 10-15 minutes to make the account look natural.
+              </li>
+            </ol>
+
+            {/* YOUTUBE VIDEO PLACEHOLDER */}
+            <div className="pt-4 border-t border-slate-800 mt-4">
+              <p className="font-medium text-white mb-2 flex items-center gap-2">
+                <Youtube className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
+              </p>
+              <a 
+                href="YOUR_YOUTUBE_LINK_HERE" // <--- PASTE YOUR LINK HERE LATER
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+              >
+                Click here to watch how to log in with 2FA
+              </a>
+            </div>
+
+          </div>
+        )}
       </div>
 
       {/* PLATFORM FILTER BUTTONS */}
