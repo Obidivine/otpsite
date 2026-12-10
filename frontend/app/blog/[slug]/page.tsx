@@ -18,6 +18,7 @@ async function DynamicMarker() {
 
 export default async function BlogPost({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = await params;
+  const post = POSTS[resolvedParams.slug];
   
   return (
     <>
