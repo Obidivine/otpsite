@@ -1,4 +1,4 @@
-// frontend/app/blog/[slug]/BlogPostContent.tsx
+// frontend/app/blog/[slug]/BlogContent.tsx
 'use client';
 
 import Link from 'next/link';
@@ -45,7 +45,7 @@ const POSTS: Record<string, any> = {
   }
 };
 
-export default function BlogPostContent({ slug }: { slug: string }) {
+export default function BlogContent({ slug }: { slug: string }) {
   const post = POSTS[slug];
 
   if (!post) {
