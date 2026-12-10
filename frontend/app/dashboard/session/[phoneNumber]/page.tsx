@@ -9,7 +9,7 @@ import { OtpDisplay } from '@/components/OtpDisplay';
 import { useSession, useCancelSession } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Copy, Check, AlertCircle, Star } from 'lucide-react';
+import { Copy, Check, AlertCircle, Star, ChevronDown, HelpCircle } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -56,6 +56,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   const [canCancel, setCanCancel] = useState(false);
   const [hasRated, setHasRated] = useState(false);
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
+  const [isTipsOpen, setIsTipsOpen] = useState(false); // <-- State for the accordion
 
   useEffect(() => {
     if (session?.otp?.code && session.otp.code !== lastOtpCode.current) {
@@ -205,7 +206,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         />
       )}
 
-      {/* RATING WIDGET (Only appears when session is COMPLETED) */}
+      {/* RATING WIDGET */}
       {isCompleted && !hasRated && (
         <Card className="bg-slate-900 border-slate-800 shadow-none text-center">
           <CardContent className="p-6">
@@ -256,25 +257,76 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         </Card>
       )}
 
+      {/* WAITING FOR SMS & HELP ACCORDION */}
       {isActive && !hasOtp && (
         <Card className="bg-slate-900 border-slate-800">
-          <CardContent className="p-8 text-center space-y-3">
-            <div className="flex items-center justify-center gap-2 text-slate-300">
-              <div className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.3s]"></span>
-                <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.15s]"></span>
-                <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce"></span>
+          <CardContent className="p-6">
+            <div className="text-center space-y-3 mb-6">
+              <div className="flex items-center justify-center gap-2 text-slate-300">
+                <div className="flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.3s]"></span>
+                  <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce [animation-delay:-0.15s]"></span>
+                  <span className="w-2 h-2 rounded-full bg-blue-500 animate-bounce"></span>
+                </div>
+                <span className="font-medium">Waiting for SMS...</span>
               </div>
-              <span className="font-medium">Waiting for SMS...</span>
+              <p className="text-sm text-slate-400 max-w-md mx-auto">
+                Enter your temporary number on{' '}
+                <span className="capitalize font-medium text-white">{session.service}</span>.
+                The code will appear here automatically.
+              </p>
             </div>
-            <p className="text-sm text-slate-400 max-w-md mx-auto">
-              Enter your temporary number on{' '}
-              <span className="capitalize font-medium text-white">{session.service}</span>.
-              The verification code will appear here automatically.
-            </p>
-            <p className="text-xs text-slate-500">
-              Checking for new messages every 3 seconds
-            </p>
+
+            {/* FOLDABLE TIPS SECTION */}
+            <div className="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden mt-4">
+              <button 
+                onClick={() => setIsTipsOpen(!isTipsOpen)}
+                className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-900 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">💡</span>
+                  <span className="font-semibold text-slate-200 text-sm">OTP Not Arriving? Read this.</span>
+                </div>
+                <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isTipsOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {isTipsOpen && (
+                <div className="px-4 pb-4 pt-0 border-t border-slate-800 text-sm space-y-4">
+                  <div className="flex gap-3 mt-4">
+                    <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-white">1. Check your VPN</p>
+                      <p className="text-slate-400 text-xs mt-1">You MUST use a VPN set to the exact country of the number (e.g., US VPN for a US number).</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-white">2. Update your app</p>
+                      <p className="text-slate-400 text-xs mt-1">Ensure the app you are verifying is updated. Try standard WhatsApp instead of WhatsApp Business.</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-3">
+                    <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-white">3. Try a different platform</p>
+                      <p className="text-slate-400 text-xs mt-1">Some platforms block virtual numbers. If it fails, you will be refunded automatically.</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-800 mt-2">
+                    <p className="text-slate-400 text-xs mb-3 text-center">Still stuck? Our agents are here to help.</p>
+                    <Link href="/dashboard/help">
+                      <Button variant="outline" className="w-full border-blue-900 text-blue-400 hover:bg-blue-950 hover:text-blue-300">
+                        <HelpCircle className="h-4 w-4 mr-2" />
+                        Still Need Help? Visit Help Center
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+
           </CardContent>
         </Card>
       )}
