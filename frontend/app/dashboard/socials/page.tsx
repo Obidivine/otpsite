@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Users, Search, ShoppingCart, ChevronDown, ShieldCheck, Youtube, Link as LinkIcon } from 'lucide-react';
+import { Users, Search, ShoppingCart, ChevronDown, ShieldCheck, Play, Link as LinkIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
@@ -158,7 +158,7 @@ function SocialsContent() {
             {/* YOUTUBE VIDEO PLACEHOLDER */}
             <div className="pt-4 border-t border-slate-800 mt-4">
               <p className="font-medium text-white mb-2 flex items-center gap-2">
-                <Youtube className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
+                <Play className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
               </p>
               <a 
                 href="https://youtube.com/shorts/Z7Dq0Ml-LDg?si=gJOZpQDWnxj6rftL"
