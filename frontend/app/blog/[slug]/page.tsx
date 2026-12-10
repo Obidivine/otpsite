@@ -1,12 +1,14 @@
 // frontend/app/blog/[slug]/page.tsx
 'use client';
-export const instant = false;
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation'; // <-- Import this instead of using props
 import { LandingHeader } from '@/components/LandingHeader';
 import { LandingFooter } from '@/components/LandingFooter';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
+
+
+export const instant = false;
 
 const POSTS: Record<string, any> = {
   'how-to-get-us-whatsapp-number-nigeria': {
