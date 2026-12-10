@@ -161,7 +161,7 @@ function SocialsContent() {
                 <Youtube className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
               </p>
               <a 
-                href="YOUR_YOUTUBE_LINK_HERE" // <--- PASTE YOUR LINK HERE LATER
+                href="https://youtube.com/shorts/Z7Dq0Ml-LDg?si=gJOZpQDWnxj6rftL"
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
