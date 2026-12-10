@@ -7,7 +7,6 @@ import { useBalance, useNotifications, useMarkNotificationRead } from '@/lib/que
 import { Menu, Bell } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useState } from 'react';
-import { formatDistanceToNow } from 'date-fns';
 
 export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   const user = useAuthStore((s) => s.user);
@@ -109,7 +108,12 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
                         </div>
                         <p className="text-xs text-slate-400 leading-relaxed mb-2">{notif.message}</p>
                         <p className="text-[10px] text-slate-600">
-                          {formatDistanceToNow(new Date(notif.created_at), { addSuffix: true })}
+                          {new Date(notif.created_at).toLocaleDateString('en-NG', { 
+                            month: 'short', 
+                            day: 'numeric', 
+                            hour: '2-digit', 
+                            minute: '2-digit' 
+                          })}
                         </p>
                       </div>
                     ))
