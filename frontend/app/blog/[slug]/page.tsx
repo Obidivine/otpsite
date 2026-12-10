@@ -1,5 +1,8 @@
 // frontend/app/blog/[slug]/page.tsx
+'use client'; // <-- THIS IS THE MAGIC FIX
+
 import Link from 'next/link';
+import { useParams } from 'next/navigation'; // <-- Import this instead of using props
 import { LandingHeader } from '@/components/LandingHeader';
 import { LandingFooter } from '@/components/LandingFooter';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
@@ -43,11 +46,10 @@ const POSTS: Record<string, any> = {
   }
 };
 
-export const dynamicParams = true;
-
-export default async function BlogPost({ params }: { params: Promise<{ slug: string }> }) {
-  const resolvedParams = await params;
-  const post = POSTS[resolvedParams.slug];
+export default function BlogPost() {
+  const params = useParams();
+  const slug = params?.slug as string;
+  const post = POSTS[slug];
 
   if (!post) {
     return (
