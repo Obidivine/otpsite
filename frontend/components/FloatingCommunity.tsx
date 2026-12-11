@@ -22,7 +22,7 @@ export function FloatingCommunity() {
             className="flex items-center gap-3 bg-green-600 text-white px-4 py-3 rounded-full shadow-lg hover:bg-green-700 transition-transform hover:scale-105"
           >
             <MessageCircle className="h-5 w-5" />
-            <span className="text-sm font-bold">WhatsApp Group</span>
+            <span className="text-sm font-bold">WhatsApp support channel</span>
           </a>
 
           {/* Telegram Group */}
@@ -33,7 +33,7 @@ export function FloatingCommunity() {
             className="flex items-center gap-3 bg-blue-500 text-white px-4 py-3 rounded-full shadow-lg hover:bg-blue-600 transition-transform hover:scale-105"
           >
             <Send className="h-5 w-5" />
-            <span className="text-sm font-bold">Telegram Group</span>
+            <span className="text-sm font-bold">Telegram support channel</span>
           </a>
         </div>
       )}
