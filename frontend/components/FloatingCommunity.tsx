@@ -16,7 +16,7 @@ export function FloatingCommunity() {
           
           {/* WhatsApp Group */}
           <a
-            href="https://chat.whatsapp.com/YOUR_WHATSAPP_GROUP_LINK"
+            href="https://whatsapp.com/channel/0029VbEMUXN6buMOVmw7c01l"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-3 bg-green-600 text-white px-4 py-3 rounded-full shadow-lg hover:bg-green-700 transition-transform hover:scale-105"
@@ -27,7 +27,7 @@ export function FloatingCommunity() {
 
           {/* Telegram Group */}
           <a
-            href="https://t.me/YOUR_TELEGRAM_GROUP_LINK"
+            href="https://t.me/otp360official"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-3 bg-blue-500 text-white px-4 py-3 rounded-full shadow-lg hover:bg-blue-600 transition-transform hover:scale-105"
