@@ -9,12 +9,13 @@ import { OtpDisplay } from '@/components/OtpDisplay';
 import { useSession, useCancelSession } from '@/lib/queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Copy, Check, AlertCircle, Star, ChevronDown, HelpCircle } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Copy, Check, AlertCircle, Star, ChevronDown, HelpCircle, X } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
-import { api } from '@/lib/api'; 
+import { api } from '@/lib/api';
 
 export default function SessionPage() {
   return (
@@ -54,9 +55,12 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   const lastOtpCode = useRef<string | null>(null);
   const [copiedNumber, setCopiedNumber] = useState(false);
   const [canCancel, setCanCancel] = useState(false);
+  const [isTipsOpen, setIsTipsOpen] = useState(false);
+  
+  // Rating State
   const [hasRated, setHasRated] = useState(false);
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
-  const [isTipsOpen, setIsTipsOpen] = useState(false); // <-- State for the accordion
+  const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
 
   useEffect(() => {
     if (session?.otp?.code && session.otp.code !== lastOtpCode.current) {
@@ -67,6 +71,22 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       });
     }
   }, [session?.otp?.code]);
+
+  // Set hasRated from backend data to prevent repeat popups
+  useEffect(() => {
+    if (session?.hasRated) {
+      setHasRated(true);
+    }
+  }, [session?.hasRated]);
+
+  // Trigger the rating popup when the session completes and hasn't been rated
+  useEffect(() => {
+    if (session?.status === 'COMPLETED' && !session.hasRated && !hasRated) {
+      // Small delay so they can see the OTP first
+      const timer = setTimeout(() => setIsRatingModalOpen(true), 1500);
+      return () => clearTimeout(timer);
+    }
+  }, [session?.status, session?.hasRated, hasRated]);
 
   // The 3-Minute Timer Logic
   useEffect(() => {
@@ -103,6 +123,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       await api.post(`/api/v1/sessions/${encodeURIComponent(phoneNumber)}/rate`, { rating });
       toast.success('Thank you for your feedback! 🌟');
       setHasRated(true);
+      setIsRatingModalOpen(false);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to submit rating.');
     } finally {
@@ -122,11 +143,8 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48 bg-slate-800" />
-          <Skeleton className="h-6 w-16 bg-slate-800" />
-        </div>
+      <div className="space-y-6 max-w-3xl mx-auto">
+        <Skeleton className="h-8 w-48 bg-slate-800" />
         <Skeleton className="h-32 rounded-xl bg-slate-800" />
         <Skeleton className="h-40 rounded-xl bg-slate-800" />
       </div>
@@ -158,7 +176,8 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   const hasOtp = !!session.otp?.code;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-3xl mx-auto">
+      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-bold text-white">
           {isCompleted ? 'OTP Received' : isExpired ? 'Session Expired' : 'Waiting for OTP'}
@@ -177,22 +196,14 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
             </div>
             <Button variant="outline" size="sm" onClick={copyPhoneNumber} className="border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
               {copiedNumber ? (
-                <>
-                  <Check className="h-4 w-4 mr-2 text-green-500" />
-                  Copied
-                </>
+                <><Check className="h-4 w-4 mr-2 text-green-500" /> Copied</>
               ) : (
-                <>
-                  <Copy className="h-4 w-4 mr-2" />
-                  Copy
-                </>
+                <><Copy className="h-4 w-4 mr-2" /> Copy</>
               )}
             </Button>
           </div>
           <div className="text-xs text-slate-400 mt-3">
-            Service:{' '}
-            <span className="capitalize font-medium text-slate-200">{session.service}</span> ·
-            Cost: ₦{(session.costCents / 100).toLocaleString('en-NG')}
+            Service: <span className="capitalize font-medium text-slate-200">{session.service}</span> · Cost: ₦{(session.costCents / 100).toLocaleString('en-NG')}
           </div>
         </CardContent>
       </Card>
@@ -206,61 +217,12 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         />
       )}
 
-      {/* RATING WIDGET */}
-      {isCompleted && !hasRated && (
-        <Card className="bg-slate-900 border-slate-800 shadow-none text-center">
-          <CardContent className="p-6">
-            <h3 className="text-white font-semibold mb-1">How was your experience?</h3>
-            <p className="text-slate-400 text-sm mb-4">Your feedback helps us improve OTP360.</p>
-            <div className="flex justify-center gap-2">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  disabled={isSubmittingRating}
-                  onClick={() => handleRate(star)}
-                  className="p-1 hover:scale-125 transition-transform text-slate-600 hover:text-yellow-400 disabled:opacity-50"
-                >
-                  <Star className="h-8 w-8" />
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {hasRated && (
-        <div className="text-center text-sm text-green-500 font-medium">
-          ✅ Thanks for rating OTP360!
-        </div>
-      )}
-      
-      {/* CANCEL BUTTON SECTION */}
-      {isActive && (
-        <Card className="bg-slate-900 border-slate-800">
-          <CardContent className="p-6 flex flex-col items-center justify-center text-center space-y-4">
-            <p className="text-sm text-slate-400">
-              Changed your mind? You can cancel this session after 3 minutes to get a refund.
-            </p>
-            <Button 
-              variant={canCancel ? "default" : "secondary"}
-              disabled={!canCancel || cancelMutation.isPending}
-              onClick={handleCancel}
-              className={`w-full sm:w-auto ${canCancel ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-slate-800 text-slate-400'}`}
-            >
-              {cancelMutation.isPending 
-                ? 'Cancelling...' 
-                : canCancel 
-                  ? 'Cancel Session & Refund' 
-                  : 'Wait 3 mins to Cancel'}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* WAITING FOR SMS & HELP ACCORDION */}
+      {/* MERGED SESSION ACTIONS CARD */}
       {isActive && !hasOtp && (
         <Card className="bg-slate-900 border-slate-800">
           <CardContent className="p-6">
+            
+            {/* Waiting for SMS Status */}
             <div className="text-center space-y-3 mb-6">
               <div className="flex items-center justify-center gap-2 text-slate-300">
                 <div className="flex items-center gap-1">
@@ -271,14 +233,27 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
                 <span className="font-medium">Waiting for SMS...</span>
               </div>
               <p className="text-sm text-slate-400 max-w-md mx-auto">
-                Enter your temporary number on{' '}
-                <span className="capitalize font-medium text-white">{session.service}</span>.
-                The code will appear here automatically.
+                Enter your temporary number on <span className="capitalize font-medium text-white">{session.service}</span>. The code will appear here automatically.
               </p>
             </div>
 
-            {/* FOLDABLE TIPS SECTION */}
-            <div className="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden mt-4">
+            {/* Cancel Button */}
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-5 text-center space-y-3 mb-4">
+              <p className="text-sm text-slate-400">
+                Changed your mind? You can cancel this session after 3 minutes to get a refund.
+              </p>
+              <Button 
+                variant={canCancel ? "default" : "secondary"}
+                disabled={!canCancel || cancelMutation.isPending}
+                onClick={handleCancel}
+                className={`w-full sm:w-auto ${canCancel ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-slate-800 text-slate-500'}`}
+              >
+                {cancelMutation.isPending ? 'Cancelling...' : canCancel ? 'Cancel Session & Refund' : 'Wait 3 mins to Cancel'}
+              </Button>
+            </div>
+
+            {/* Foldable Tips */}
+            <div className="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
               <button 
                 onClick={() => setIsTipsOpen(!isTipsOpen)}
                 className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-900 transition-colors"
@@ -296,30 +271,27 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
                     <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-medium text-white">1. Check your VPN</p>
-                      <p className="text-slate-400 text-xs mt-1">You MUST use a VPN set to the exact country of the number (e.g., US VPN for a US number).</p>
+                      <p className="text-slate-400 text-xs mt-1">You MUST use a VPN set to the exact country of the number.</p>
                     </div>
                   </div>
                   <div className="flex gap-3">
                     <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-medium text-white">2. Update your app</p>
-                      <p className="text-slate-400 text-xs mt-1">Ensure the app you are verifying is updated. Try standard WhatsApp instead of WhatsApp Business.</p>
+                      <p className="text-slate-400 text-xs mt-1">Ensure the app is updated. Try standard WhatsApp instead of Business.</p>
                     </div>
                   </div>
                   <div className="flex gap-3">
                     <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-medium text-white">3. Try a different platform</p>
-                      <p className="text-slate-400 text-xs mt-1">Some platforms block virtual numbers. If it fails, you will be refunded automatically.</p>
+                      <p className="text-slate-400 text-xs mt-1">Some platforms block virtual numbers. If it fails, you will be refunded.</p>
                     </div>
                   </div>
-
                   <div className="pt-4 border-t border-slate-800 mt-2">
-                    <p className="text-slate-400 text-xs mb-3 text-center">Still stuck? Our agents are here to help.</p>
                     <Link href="/dashboard/help">
                       <Button variant="outline" className="w-full border-blue-900 text-blue-400 hover:bg-blue-950 hover:text-blue-300">
-                        <HelpCircle className="h-4 w-4 mr-2" />
-                        Still Need Help? Visit Help Center
+                        <HelpCircle className="h-4 w-4 mr-2" /> Visit Help Center
                       </Button>
                     </Link>
                   </div>
@@ -337,8 +309,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
             <AlertCircle className="h-8 w-8 text-amber-500 mx-auto" />
             <p className="font-medium text-amber-400">Session expired</p>
             <p className="text-sm text-amber-200/70">
-              No code was received in time. Your ₦
-              {(session.costCents / 100).toLocaleString('en-NG')} has been refunded.
+              No code was received in time. Your ₦{(session.costCents / 100).toLocaleString('en-NG')} has been refunded.
             </p>
             <Link href="/dashboard/rent">
               <Button variant="outline" className="mt-2 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
@@ -350,13 +321,47 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
       )}
 
       <div className="text-center">
-        <Link
-          href="/dashboard"
-          className="text-sm text-slate-500 hover:text-slate-300 transition-colors"
-        >
+        <Link href="/dashboard" className="text-sm text-slate-500 hover:text-slate-300 transition-colors">
           ← Back to Dashboard
         </Link>
       </div>
+
+      {/* RATING POPUP MODAL */}
+      <Dialog open={isRatingModalOpen} onOpenChange={setIsRatingModalOpen}>
+        <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-md text-center">
+          
+          {/* Custom X button on top right */}
+          <button 
+            onClick={() => setIsRatingModalOpen(false)} 
+            className="absolute right-4 top-4 text-slate-500 hover:text-white transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          <div className="mx-auto w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mb-4">
+            <Star className="h-8 w-8 text-yellow-500 fill-current" />
+          </div>
+          
+          <DialogTitle className="text-xl font-bold">Code Delivered! 🎉</DialogTitle>
+          <DialogDescription className="text-slate-400 mb-6">
+            How was your experience with OTP360? Your feedback helps us improve.
+          </DialogDescription>
+
+          <div className="flex justify-center gap-2 mb-6">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                disabled={isSubmittingRating}
+                onClick={() => handleRate(star)}
+                className="p-2 hover:scale-125 transition-transform text-slate-600 hover:text-yellow-400 disabled:opacity-50"
+              >
+                <Star className="h-10 w-10" />
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
