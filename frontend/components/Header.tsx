@@ -95,10 +95,7 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
                     notifications.map((notif: any) => (
                       <div 
                         key={notif.id} 
-                        onClick={() => {
-                          if (notif.isNew) markRead.mutate(notif.id);
-                        }}
-                        className={`p-4 border-b border-slate-800/50 cursor-pointer transition-colors hover:bg-slate-800/50 ${notif.isNew ? 'bg-blue-950/20' : ''}`}
+                        className={`p-4 border-b border-slate-800/50 transition-colors hover:bg-slate-800/50 ${notif.isNew ? 'bg-blue-950/20' : ''}`}
                       >
                         <div className="flex justify-between items-start mb-1">
                           <h4 className={`text-sm font-semibold ${notif.isNew ? 'text-blue-400' : 'text-slate-300'}`}>
@@ -107,14 +104,38 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
                           {notif.isNew && <span className="w-2 h-2 rounded-full bg-blue-500 mt-1 shrink-0"></span>}
                         </div>
                         <p className="text-xs text-slate-400 leading-relaxed mb-2">{notif.message}</p>
-                        <p className="text-[10px] text-slate-600">
-                          {new Date(notif.created_at).toLocaleDateString('en-NG', { 
-                            month: 'short', 
-                            day: 'numeric', 
-                            hour: '2-digit', 
-                            minute: '2-digit' 
-                          })}
-                        </p>
+                        
+                        <div className="flex items-center justify-between mt-3">
+                          <p className="text-[10px] text-slate-600">
+                            {new Date(notif.created_at).toLocaleDateString('en-NG', { 
+                              month: 'short', 
+                              day: 'numeric', 
+                              hour: '2-digit', 
+                              minute: '2-digit' 
+                            })}
+                          </p>
+                          
+                          {/* VIEW BUTTON */}
+                          {notif.link ? (
+                            <Link 
+                              href={notif.link} 
+                              onClick={() => {
+                                if (notif.isNew) markRead.mutate(notif.id);
+                                setIsNotifOpen(false); // Close the dropdown
+                              }}
+                              className="text-xs font-semibold text-blue-400 hover:text-blue-300 hover:underline flex items-center gap-1"
+                            >
+                              View Update →
+                            </Link>
+                          ) : (
+                            <button 
+                              onClick={() => { if (notif.isNew) markRead.mutate(notif.id); }}
+                              className="text-xs text-slate-500 hover:text-slate-300"
+                            >
+                              Mark as read
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))
                   )}
