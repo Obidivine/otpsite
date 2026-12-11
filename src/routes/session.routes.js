@@ -1,7 +1,7 @@
 // src/routes/session.routes.js
 const express = require('express');
 const router = express.Router();
-const db = require('../config/db'); // <-- ADDED THIS IMPORT
+const db = require('../config/db'); 
 const telecomService = require('../services/telecom.service');
 const sessionStore = require('../store/sessionStore');
 const billingService = require('../services/billing.service');
@@ -30,6 +30,17 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
 
   let holdData = null;
   try {
+    // 🛡️ SECURITY CHECK 1: Ensure user doesn't have an active session
+    const activeSessionCheck = await db.query(
+      "SELECT id FROM public.sessions WHERE user_id = $1 AND status = 'ACTIVE' AND expires_at > NOW()",
+      [userId]
+    );
+    if (activeSessionCheck.rows.length > 0) {
+      return res.status(400).json({ 
+        error: 'You already have an active session. Please wait for it to complete or expire before renting a new number.' 
+      });
+    }
+
     holdData = await billingService.holdRentalFunds(userId, costCents);
 
     let sessionData;
@@ -130,8 +141,17 @@ router.get('/:phoneNumber', authenticateToken, async (req, res) => {
     if (!session) return res.status(404).json({ error: 'Session not found.' });
     if (String(session.userId) !== String(req.user.id)) return res.status(403).json({ error: 'Forbidden: You do not own this session.' });
 
+    // 🛡️ ADDED: Check if user already rated this session
+    let hasRated = false;
+    if (session.status === 'COMPLETED') {
+      const reviewCheck = await db.query('SELECT id FROM public.reviews WHERE session_id = $1', [session.id]);
+      if (reviewCheck.rows.length > 0) {
+        hasRated = true;
+      }
+    }
+
     if (session.status === 'EXPIRED' || session.status === 'COMPLETED' || session.status === 'CANCELLED') {
-      return res.status(200).json(session);
+      return res.status(200).json({ ...session, hasRated });
     }
 
     if (session.status === 'ACTIVE' && session.providerOrderId && !session.otp) {
@@ -145,7 +165,7 @@ router.get('/:phoneNumber', authenticateToken, async (req, res) => {
           });
           session.status = 'COMPLETED';
           session.otp = { code: pollResult.code, sender: pollResult.sender, rawText: pollResult.rawText, receivedAt: pollResult.receivedAt };
-          return res.status(200).json(session);
+          return res.status(200).json({ ...session, hasRated: false }); // Freshly completed, definitely not rated
         }
       } catch (pollError) {}
     }
@@ -162,7 +182,7 @@ router.get('/:phoneNumber', authenticateToken, async (req, res) => {
       return res.status(410).json({ error: 'Session has expired.', refundIssued: true });
     }
 
-    return res.status(200).json(session);
+    return res.status(200).json({ ...session, hasRated });
   } catch (error) {
     return res.status(500).json({ error: 'Database query failed.' });
   }
@@ -175,6 +195,11 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
     if (!session) return res.status(404).json({ error: 'Session not found.' });
     if (String(session.userId) !== String(req.user.id)) return res.status(403).json({ error: 'Forbidden.' });
     if (session.status !== 'ACTIVE') return res.status(400).json({ error: `Cannot cancel a session that is ${session.status}.` });
+
+    // 🛡️ SECURITY CHECK 2: Ensure no OTP has been received
+    if (session.otp && session.otp.code) {
+      return res.status(400).json({ error: 'Cannot cancel: You have already received the OTP code.' });
+    }
 
     const timeElapsed = Date.now() - session.createdAt;
     if (timeElapsed < 3 * 60 * 1000) return res.status(400).json({ error: 'You must wait 3 minutes before cancelling.' });
@@ -194,10 +219,7 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
   }
 });
 
-// ==========================================
-// POST /api/v1/sessions/:phoneNumber/resend (PROTECTED)
-// =========================================
-
+// POST /api/v1/sessions/:phoneNumber/resend
 router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
   try {
     const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
@@ -211,13 +233,11 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
        return res.status(400).json({ error: 'This number is currently active.' });
     }
 
-    // 1. The 48-Hour Rule
     const hoursSinceCreation = (Date.now() - session.createdAt) / (1000 * 60 * 60);
     if (hoursSinceCreation > 48) {
       return res.status(400).json({ error: 'This number is too old to reactivate. Please rent a new one.' });
     }
 
-    // 2. DYNAMIC CHARGE: Use the exact amount they paid for the original session
     const reactivationFee = session.costCents; 
     
     const userRes = await db.query('SELECT balance_cents FROM public.users WHERE id = $1', [req.user.id]);
@@ -225,26 +245,21 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
        return res.status(400).json({ error: `Insufficient balance. You need ₦${(reactivationFee/100).toLocaleString()} to reactivate.` });
     }
 
-    // 3. Deduct the fee
     await db.query('UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2', [reactivationFee, req.user.id]);
     
-    // 4. Tell SMSPool to reactivate
     try {
       await telecomService.getProvider('smspool').reactivateOrder(session.providerOrderId);
     } catch (smsPoolErr) {
-      // Refund if SMSPool fails
       await db.query('UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2', [reactivationFee, req.user.id]);
       return res.status(502).json({ error: 'SMSPool could not reactivate this number. Your funds have been refunded.' });
     }
 
-    // 5. Log the transaction
     await db.query(
       `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
        VALUES ($1, $2, 'CHARGE', 'resend_' || $3, 'COMPLETED', 'Number Reactivation Fee')`,
       [req.user.id, -reactivationFee, session.id]
     );
 
-    // 6. Make the session ACTIVE for 15 more minutes
     const newExpiresAt = Date.now() + 15 * 60 * 1000;
     await db.query(
       `UPDATE public.sessions SET status = 'ACTIVE', expires_at = to_timestamp($1 / 1000.0) WHERE id = $2`,
@@ -263,41 +278,6 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
   }
 });
 
-
-// ==========================================
-// POST /api/v1/sessions/:phoneNumber/rate
-// ==========================================
-router.post('/:phoneNumber/rate', authenticateToken, async (req, res) => {
-  const { rating } = req.body;
-  const userId = req.user.id;
-
-  if (!rating || rating < 1 || rating > 5) {
-    return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
-  }
-
-  try {
-    const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
-    if (!session) return res.status(404).json({ error: 'Session not found.' });
-    if (String(session.userId) !== String(userId)) return res.status(403).json({ error: 'Forbidden.' });
-
-    // Check if they already rated this session
-    const existing = await db.query('SELECT id FROM public.reviews WHERE session_id = $1', [session.id]);
-    if (existing.rows.length > 0) {
-      return res.status(400).json({ error: 'You have already rated this session.' });
-    }
-
-    await db.query(
-      'INSERT INTO public.reviews (user_id, session_id, rating) VALUES ($1, $2, $3)',
-      [userId, session.id, rating]
-    );
-
-    return res.status(200).json({ success: true, message: 'Thank you for your feedback!' });
-  } catch (err) {
-    console.error('[RATING ERROR]:', err.message);
-    return res.status(500).json({ error: 'Failed to submit rating.' });
-  }
-});
-
 // POST /api/v1/sessions/:phoneNumber/rate
 router.post('/:phoneNumber/rate', authenticateToken, async (req, res) => {
   const { rating } = req.body;
@@ -312,7 +292,6 @@ router.post('/:phoneNumber/rate', authenticateToken, async (req, res) => {
     if (!session) return res.status(404).json({ error: 'Session not found.' });
     if (String(session.userId) !== String(userId)) return res.status(403).json({ error: 'Forbidden.' });
 
-    // Check if they already rated this session
     const existing = await db.query('SELECT id FROM public.reviews WHERE session_id = $1', [session.id]);
     if (existing.rows.length > 0) {
       return res.status(400).json({ error: 'You have already rated this session.' });
