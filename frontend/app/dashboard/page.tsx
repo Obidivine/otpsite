@@ -40,7 +40,7 @@ function DashboardContent() {
       border: 'border-blue-900/50',
     },
     {
-      title: 'VPN Logs',
+      title: 'VPN Logs & PROXY',
       desc: 'Secure, high-speed VPN logs for personal and business use.',
       icon: Shield,
       href: '/dashboard/vpn', // We will create this next
