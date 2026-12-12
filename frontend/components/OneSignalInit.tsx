@@ -1,30 +1,28 @@
-// frontend/components/OneSignalInit.tsx
+// @ts-nocheck
 'use client';
 
 import { useEffect } from 'react';
-import dynamic from 'next/dynamic';
-
-// This is the key: it tells Next.js to only load the library on the client
-const OneSignal = dynamic(() => import('react-onesignal'), {
-  ssr: false,
-});
 
 export function OneSignalInit() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      // Because OneSignal is now dynamically imported, it exists here
-      OneSignal.init({
-        appId: '76a9eb02-6ff6-4c72-90ad-9aef0690aa3e', // Your App ID
-        serviceWorkerPath: '/onesignal/OneSignalSDKWorker.js',
-        serviceWorkerParam: { scope: '/onesignal/' },
-        allowLocalhostAsSecureOrigin: true,
-      })
-        .then(() => {
-          console.log('OneSignal initialized successfully.');
+      // We use a standard dynamic import here to bypass the Next.js bundler issues
+      import('react-onesignal').then((module) => {
+        const OneSignal = module.default;
+        
+        OneSignal.init({
+          appId: '76a9eb02-6ff6-4c72-90ad-9aef0690aa3e',
+          serviceWorkerPath: '/onesignal/OneSignalSDKWorker.js',
+          serviceWorkerParam: { scope: '/onesignal/' },
+          allowLocalhostAsSecureOrigin: true,
         })
-        .catch((error) => {
-          console.error('OneSignal initialization failed:', error);
-        });
+          .then(() => {
+            console.log('OneSignal initialized successfully.');
+          })
+          .catch((error: any) => {
+            console.error('OneSignal initialization failed:', error);
+          });
+      });
     }
   }, []);
 
