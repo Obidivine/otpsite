@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "./providers"; 
 import { Toaster } from "@/components/ui/sonner"; 
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import { OneSignalInit } from '@/components/OneSignalInit';
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
      <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen flex flex-col bg-slate-950 text-slate-50 text-base antialiased`}>
         <Providers>
 		<ServiceWorkerRegister /> 
+			<OneSignalInit /> 
           {children}
         </Providers>
        <Toaster position="top-center" theme="light" />
