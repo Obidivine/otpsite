@@ -51,6 +51,7 @@ export interface SessionDetails {
   status: 'ACTIVE' | 'COMPLETED' | 'EXPIRED' | 'RELEASED';
   expiresAt: number;
   createdAt: number;
+  hasRated?: boolean;
   refundedAt: string | null;
   otp: {
     code: string;
