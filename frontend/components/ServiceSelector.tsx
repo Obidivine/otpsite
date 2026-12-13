@@ -48,6 +48,9 @@ export const SERVICES = [
   { id: 'bet9ja', name: 'Bet9ja' },
   { id: 'apple', name: 'Apple' },
   { id: 'amazon', name: 'Amazon' },
+  { id: 'userinterviews', name: 'User Interviews' },
+  { id: 'fedex', name: 'FedEx' },
+  { id: 'usps', name: 'USPS' },
 ] as const;
 
 export type ServiceId = (typeof SERVICES)[number]['id'];
