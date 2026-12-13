@@ -22,7 +22,7 @@ const PLATFORMS = [
   { id: 'tiktok', label: 'TikTok' },
   { id: 'textnow', label: 'TextNow' },
   { id: 'others', label: 'Others' },
-  { id: 'tools', label: 'Tools & update🔧👤' },
+ /* { id: 'tools', label: 'Tools & update🔧👤' }, */
 ];
 
 export default function SocialsPage() {
