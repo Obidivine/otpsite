@@ -278,3 +278,15 @@ export function useMarkNotificationRead() {
     },
   });
 }
+
+
+export function useRentals() {
+  return useQuery({
+    queryKey: ['rentals'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/rentals');
+      return data;
+    },
+    refetchInterval: 10000, 
+  });
+}

@@ -20,7 +20,8 @@ import {
   Gift,
   TrendingUp,
   Send,
-  MessageSquare
+  MessageSquare,
+  Phone
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -63,6 +64,21 @@ export default function HelpPage() {
       icon: AlertCircle,
       question: "The app says 'Invalid Number' or 'Wrong Format'",
       answer: "This usually happens if you accidentally type the number incorrectly. Ensure the number is correct and avoid typing the '+' symbol (e.g., type 15551234567, not +15551234567) if the app is rejecting it. Some apps also require you to select the correct country code from a dropdown list instead of typing the full number manually."
+    },
+	
+	    {
+      id: "long-term-rentals",
+      category: "Long-Term Rentals",
+      icon: Phone,
+      question: "How do Long-Term Rentals work?",
+      answer: "Long-Term Rentals allow you to rent a real mobile number for 1, 7, 30, 180, or 360 days. You can use this number to receive SMS codes on multiple platforms over time (e.g., WhatsApp, Telegram, Instagram). You will pull the SMS codes directly from your 'Long-Term Rentals' dashboard page. Please note: These numbers are SMS-only (no calls) and you must not use them for financial services like Banks, PayPal, or Crypto exchanges, as they will fail and you will not be refunded."
+    },
+    {
+      id: "rental-refunds",
+      category: "Long-Term Rentals",
+      icon: ShieldAlert,
+      question: "Can I get a refund for a Rental?",
+      answer: "You can request a refund only if the number received absolutely NO SMS within the first 2 hours of purchase. Once an SMS is received, or after 2 hours have passed, the rental is non-refundable. If you need to extend a rental, you must do so before it expires."
     },
     {
       id: "whatsapp-ban",

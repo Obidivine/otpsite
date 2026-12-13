@@ -16,7 +16,8 @@ import {
   Gift,
   Shield,
   Users,      // <-- Add this
-  TrendingUp  // <-- Add this
+  TrendingUp,
+  Calendar
 } from 'lucide-react';
 
 export function Sidebar({ onClose }: { onClose?: () => void }) {
@@ -41,6 +42,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
   { name: 'Session History', href: '/dashboard/history', icon: History },
   { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift },
+  { name: 'Long-Term Rentals', href: '/dashboard/rentals', icon: Calendar },
 ];
 
   const bottomItems = [

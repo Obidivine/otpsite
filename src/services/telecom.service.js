@@ -62,6 +62,15 @@ async function cancelOrder(providerOrderId, providerName = DEFAULT_PROVIDER) {
   return getProvider(providerName).cancelOrder(providerOrderId);
 }
 
+async function buyRental(countryId, days, providerName = DEFAULT_PROVIDER) {
+  return getProvider(providerName).buyRental(countryId, days);
+}
+
+async function pollRentalMessages(orderCode, providerName = DEFAULT_PROVIDER) {
+  return getProvider(providerName).pollRentalMessages(orderCode);
+}
+
+
 module.exports = {
   // ... exports remain the same
   buyNumber,
@@ -69,4 +78,6 @@ module.exports = {
   cancelOrder,
   getProvider,
   DEFAULT_PROVIDER,
+  buyRental,
+  pollRentalMessages,
 };

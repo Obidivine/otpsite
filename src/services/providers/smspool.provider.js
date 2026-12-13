@@ -19,17 +19,17 @@ const SERVICE_MAP = {
   googlevoice: 396,
   "1688": 1,
 
-  // NEW ADDITIONS (Corrected)
+  // NEW ADDITIONS
   tinder: 926,
   paypal: 711,
   twitter: 948,
   bumble: 142,
-  grindr: 403,      // Updated
+  grindr: 403,      
   nextdoor: 634,
   "id.me": 439,
   pubgmobile: 749,
-  spotify: 861,     // Updated
-  youtube: 1227,    // Updated
+  spotify: 861,     
+  youtube: 1227,    
   onlyfans: 1296,
   kimiai: 1518,
   capitalone: 1525,
@@ -37,16 +37,13 @@ const SERVICE_MAP = {
   reddit: 1554, 
   textfree: 1873,
   ebay: 305,
-  doordash: 280,    // Updated
+  doordash: 280,    
   distrokid: 275,
   bump: 143,
-  bet9ja: 77,       // Updated
+  bet9ja: 77,       
   apple: 48,
   amazon: 39,
 };
-
-// Note: The COUNTRY_MAP has been completely removed. 
-// Country IDs are now fetched from your Supabase database via telecom.service.js
 
 class SMSPoolProvider extends ProviderInterface {
   constructor() {
@@ -60,7 +57,7 @@ class SMSPoolProvider extends ProviderInterface {
    */
   async _post(path, params = {}) {
     const body = new URLSearchParams({
-      key: this.apiKey,
+      key: this.apiKey, // <-- The key is added here automatically
       ...params,
     });
 
@@ -80,9 +77,7 @@ class SMSPoolProvider extends ProviderInterface {
   }
 
   /**
-   * Buy a number. Returns normalized shape.
-   * @param {number} countryId - The SMSPool numeric country ID (e.g., 53 for Mexico)
-   * @param {string} serviceId - Our internal service name (e.g., 'telegram')
+   * Buy a number for OTP.
    */
   async buyNumber(countryId, serviceId) {
     const service = SERVICE_MAP[serviceId?.toLowerCase()];
@@ -92,9 +87,8 @@ class SMSPoolProvider extends ProviderInterface {
     }
 
     const result = await this._post('/purchase/sms', {
-      country: countryId, // We now pass the numeric ID directly from the DB
+      country: countryId, 
       service,
-      // pool: leave unspecified so SMSPool picks the best available
     });
 
     if (!result.success || !result.order_id) {
@@ -105,7 +99,7 @@ class SMSPoolProvider extends ProviderInterface {
     return {
       orderId: String(result.order_id),
       phoneNumber: result.number,
-      costCents: Math.round(parseFloat(result.cost) * 100), // SMSPool returns USD; convert to cents
+      costCents: Math.round(parseFloat(result.cost) * 100), 
       expiresAt: Date.now() + 15 * 60 * 1000,
     };
   }
@@ -118,10 +112,6 @@ class SMSPoolProvider extends ProviderInterface {
       orderid: providerOrderId,
     });
 
-    // SMSPool status codes:
-    // 1 = pending (waiting for SMS)
-    // 3 = SMS received (success)
-    // 6 = refunded (expired / canceled)
     if (result.status === 3 && result.sms) {
       return {
         code: result.code || this._extractCode(result.sms),
@@ -135,7 +125,7 @@ class SMSPoolProvider extends ProviderInterface {
       return { expired: true };
     }
 
-    return null; // Still pending
+    return null; 
   }
 
   /**
@@ -156,6 +146,41 @@ class SMSPoolProvider extends ProviderInterface {
     if (!text) return null;
     const match = text.match(/\b\d{4,8}\b/);
     return match ? match[0] : null;
+  }
+  
+  // --- LONG TERM RENTALS ---
+  
+      async buyRental(countryId, days) {
+    const result = await this._post('/purchase/rental', {
+      id: countryId,
+      days: days,
+    });
+
+    if (!result.success || !result.order_code) {
+      throw new Error(result.message || 'Failed to purchase rental.');
+    }
+
+    return {
+      orderCode: result.order_code,
+      phoneNumber: result.number,
+    };
+  }
+
+    async pollRentalMessages(orderCode) {
+    const result = await this._post('/rental/retrieve_messages', {
+      order_id: orderCode,
+    });
+
+    if (Array.isArray(result) && result.length > 0) {
+      const latest = result[result.length - 1];
+      return {
+        sender: latest.sender || 'Unknown',
+        code: latest.sms || 'No code found',
+        fullText: latest.full_sms || latest.sms,
+        receivedAt: latest.date || new Date().toISOString(),
+      };
+    }
+    return null;
   }
 
   // ==========================================

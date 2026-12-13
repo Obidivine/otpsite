@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { BalanceCard } from '@/components/BalanceCard';
-import { useUserSessions, useTransactions } from '@/lib/queries';
+import { useUserSessions, useTransactions, useRentals } from '@/lib/queries';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Phone, Shield, Users, TrendingUp, Sparkles } from 'lucide-react';
@@ -21,13 +21,20 @@ export default function DashboardPage() {
 }
 
 function DashboardContent() {
-  const { data: sessionsData, isLoading } = useUserSessions();
+  const { data: data, isLoading } = useUserSessions();
+  const { data: rentalsData, isLoading: rentalsLoading } = useRentals(); // Add this
   
-  // Calculate stats
-  const sessions = sessionsData?.sessions ?? [];
+  const sessions = data?.sessions ?? [];
+  const rentals = rentalsData?.rentals ?? []; // Add this
+
+  const now = Date.now();
   const activeSessions = sessions.filter(
-    (s) => s.status === 'ACTIVE' && s.expiresAt > Date.now()
+    (s) => s.status === 'ACTIVE' && s.expiresAt > now
   );
+
+  // Calculate total active (OTP + Rentals)
+  const totalActive = activeSessions.length + rentals.length;
+  // ...
 
   const products = [
     {
@@ -84,14 +91,14 @@ function DashboardContent() {
           <BalanceCard />
         </div>
         
-        <Card className="bg-slate-900 border-slate-800 shadow-none md:col-span-2">
+                <Card className="bg-slate-900 border-slate-800 shadow-none md:col-span-2">
           <CardContent className="p-6 flex flex-col justify-center h-full">
-            <h3 className="text-slate-400 text-sm font-medium mb-2">Active OTP Sessions</h3>
-            {isLoading ? (
+            <h3 className="text-slate-400 text-sm font-medium mb-2">Active Sessions (OTP & Rentals)</h3>
+            {isLoading || rentalsLoading ? (
               <Skeleton className="h-8 w-16 bg-slate-800" />
             ) : (
               <div className="flex items-end justify-between">
-                <div className="text-4xl font-bold text-white">{activeSessions.length}</div>
+                <div className="text-4xl font-bold text-white">{totalActive}</div>
                 <Link href="/dashboard/history" className="text-sm text-blue-500 hover:underline">
                   View History →
                 </Link>
