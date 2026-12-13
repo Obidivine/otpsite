@@ -33,17 +33,17 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
 
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U';
 
- const navItems = [
-  { name: 'Dashboard', href: '/dashboard', icon: User },
-  { name: 'OTP Numbers', href: '/dashboard/rent', icon: Phone },
-  { name: 'VPN Accounts', href: '/dashboard/vpn', icon: Shield },
+   const navItems = [
+    { name: 'Dashboard', href: '/dashboard', icon: User },
+    { name: 'OTP Numbers', href: '/dashboard/rent', icon: Phone },
+    { name: 'Long-Term Rentals', href: '/dashboard/rentals', icon: Calendar }, // <-- MOVED UP
+    { name: 'VPN Accounts', href: '/dashboard/vpn', icon: Shield },
     { name: 'Social Accounts', href: '/dashboard/socials', icon: Users },
-   { name: 'Boosting', href: '/dashboard/boost', icon: TrendingUp },
-  { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
-  { name: 'Session History', href: '/dashboard/history', icon: History },
-  { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift },
-  { name: 'Long-Term Rentals', href: '/dashboard/rentals', icon: Calendar },
-];
+    { name: 'Boosting', href: '/dashboard/boost', icon: TrendingUp },
+    { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
+    { name: 'Session History', href: '/dashboard/history', icon: History },
+    { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift },
+  ];
 
   const bottomItems = [
     { name: 'About Us', href: '/about', icon: Info },

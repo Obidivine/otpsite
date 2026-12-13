@@ -1,3 +1,4 @@
+// frontend/app/dashboard/page.tsx
 'use client';
 
 import { Suspense } from 'react';
@@ -5,9 +6,9 @@ import Link from 'next/link';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { BalanceCard } from '@/components/BalanceCard';
 import { useUserSessions, useTransactions, useRentals } from '@/lib/queries';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Phone, Shield, Users, TrendingUp, Sparkles } from 'lucide-react';
+import { Phone, Shield, Users, TrendingUp, Sparkles, Calendar } from 'lucide-react'; // <-- Added Calendar
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function DashboardPage() {
@@ -22,56 +23,68 @@ export default function DashboardPage() {
 
 function DashboardContent() {
   const { data: data, isLoading } = useUserSessions();
-  const { data: rentalsData, isLoading: rentalsLoading } = useRentals(); // Add this
+  const { data: rentalsData, isLoading: rentalsLoading } = useRentals();
   
   const sessions = data?.sessions ?? [];
-  const rentals = rentalsData?.rentals ?? []; // Add this
+  const rentals = rentalsData?.rentals ?? [];
 
   const now = Date.now();
   const activeSessions = sessions.filter(
     (s) => s.status === 'ACTIVE' && s.expiresAt > now
   );
 
-  // Calculate total active (OTP + Rentals)
   const totalActive = activeSessions.length + rentals.length;
-  // ...
 
   const products = [
     {
       title: 'OTP Virtual Numbers',
-      desc: 'Get foreign numbers for WhatsApp, Telegram, TikTok, and more. Instant delivery.',
+      desc: 'Rent foreign numbers for WhatsApp, Telegram, TikTok, and more. Instant delivery.',
       icon: Phone,
       href: '/dashboard/rent',
       color: 'text-blue-500',
       bg: 'bg-blue-950/50',
       border: 'border-blue-900/50',
+      hover: 'hover:border-blue-500/50 hover:bg-blue-950/20',
     },
     {
-      title: 'VPN Logs & PROXY',
+      title: 'Long-Term Rentals',
+      desc: 'Own a number you can use to get SMS codes multiple times from platforms of your choice.',
+      icon: Calendar,
+      href: '/dashboard/rentals',
+      color: 'text-teal-500',
+      bg: 'bg-teal-950/50',
+      border: 'border-teal-900/50',
+      hover: 'hover:border-teal-500/50 hover:bg-teal-950/20',
+    },
+    {
+      title: 'VPN Accounts',
       desc: 'Secure, high-speed VPN logs for personal and business use.',
       icon: Shield,
-      href: '/dashboard/vpn', // We will create this next
+      href: '/dashboard/vpn',
       color: 'text-green-500',
       bg: 'bg-green-950/50',
       border: 'border-green-900/50',
+      hover: 'hover:border-green-500/50 hover:bg-green-950/20',
     },
     {
-      title: 'Social Media Accounts & LOGS',
+      title: 'Social Media Accounts',
       desc: 'Aged accounts for Instagram, Facebook, and Twitter to kickstart your business.',
       icon: Users,
-      href: '/dashboard/socials', // We will create this next
+      href: '/dashboard/socials',
       color: 'text-purple-500',
       bg: 'bg-purple-950/50',
       border: 'border-purple-900/50',
+      hover: 'hover:border-purple-500/50 hover:bg-purple-950/20',
     },
     {
       title: 'Account Boosting',
       desc: 'Boost your followers, likes, and engagement for business growth.',
       icon: TrendingUp,
-      href: '/dashboard/boost', // We will create this next
+      href: '/dashboard/boost',
       color: 'text-amber-500',
       bg: 'bg-amber-950/50',
       border: 'border-amber-900/50',
+      hover: 'hover:border-amber-500/50 hover:bg-amber-950/20',
     },
   ];
 
@@ -91,7 +104,7 @@ function DashboardContent() {
           <BalanceCard />
         </div>
         
-                <Card className="bg-slate-900 border-slate-800 shadow-none md:col-span-2">
+        <Card className="bg-slate-900 border-slate-800 shadow-none md:col-span-2">
           <CardContent className="p-6 flex flex-col justify-center h-full">
             <h3 className="text-slate-400 text-sm font-medium mb-2">Active Sessions (OTP & Rentals)</h3>
             {isLoading || rentalsLoading ? (
@@ -111,21 +124,21 @@ function DashboardContent() {
       {/* PRODUCTS GRID */}
       <div>
         <h2 className="text-xl font-bold text-white mb-4">Our Services</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {products.map((product, i) => {
             const Icon = product.icon;
             return (
-              <Card key={i} className={`bg-slate-900 border-slate-800 shadow-sm transition-all hover:border-slate-600 group`}>
-                <CardContent className="p-6">
-                  <div className={`inline-flex items-center justify-center w-12 h-12 rounded-xl mb-4 ${product.bg} ${product.color} border ${product.border}`}>
-                    <Icon className="h-6 w-6" />
+              <Card key={i} className={`bg-slate-900 border ${product.border} shadow-sm transition-all ${product.hover} group`}>
+                <CardContent className="p-5">
+                  <div className={`inline-flex items-center justify-center w-10 h-10 rounded-lg mb-3 ${product.bg} ${product.color} border ${product.border}`}>
+                    <Icon className="h-5 w-5" />
                   </div>
-                  <h3 className="text-lg font-bold text-white mb-2">{product.title}</h3>
-                  <p className="text-sm text-slate-400 mb-6">{product.desc}</p>
+                  <h3 className="text-base font-bold text-white mb-1.5">{product.title}</h3>
+                  <p className="text-xs text-slate-400 mb-4 line-clamp-2">{product.desc}</p>
                   
                   <Link href={product.href}>
-                    <Button className="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                      Explore {product.title.split(' ')[0]}
+                    <Button className="w-full h-9 text-sm bg-slate-800 hover:bg-slate-700 text-white font-semibold group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                      Explore
                     </Button>
                   </Link>
                 </CardContent>
