@@ -290,3 +290,13 @@ export function useRentals() {
     refetchInterval: 10000, 
   });
 }
+
+export function useRentalProducts() {
+  return useQuery({
+    queryKey: ['rental_products'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/products?category=rentals');
+      return data;
+    },
+  });
+}
