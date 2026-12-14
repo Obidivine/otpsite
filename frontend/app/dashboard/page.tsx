@@ -35,10 +35,10 @@ function DashboardContent() {
 
   const totalActive = activeSessions.length + rentals.length;
 
-  const products = [
+    const products = [
     {
-      title: 'OTP Virtual Numbers',
-      desc: 'Rent foreign numbers for WhatsApp, Telegram, TikTok, and more. Instant delivery.',
+      title: 'OTP Numbers',
+      desc: 'Get foreign numbers for WhatsApp, Telegram, TikTok... with instant delivery.',
       icon: Phone,
       href: '/dashboard/rent',
       color: 'text-blue-500',
@@ -47,7 +47,7 @@ function DashboardContent() {
       hover: 'hover:border-blue-500/50 hover:bg-blue-950/20',
     },
     {
-      title: 'Long-Term Rentals',
+      title: 'Long-Term Numbers',
       desc: 'Own a number you can use to get SMS codes multiple times from platforms of your choice.',
       icon: Calendar,
       href: '/dashboard/rentals',
@@ -87,7 +87,6 @@ function DashboardContent() {
       hover: 'hover:border-amber-500/50 hover:bg-amber-950/20',
     },
   ];
-
   return (
     <div className="space-y-8">
       {/* HEADER */}
