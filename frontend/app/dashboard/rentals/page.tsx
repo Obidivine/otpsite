@@ -3,32 +3,13 @@
 
 import { useState, useEffect } from 'react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { useRentals } from '@/lib/queries';
+import { useRentals, useRentalProducts } from '@/lib/queries';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { RefreshCcw, Search, ChevronDown, AlertTriangle, Clock } from 'lucide-react';
-
-const RENTAL_PLANS = [
-  { countryId: 11, name: 'USA (Provider 1)', days: 1, price: 900000, flag: '🇺🇸' },
-  { countryId: 11, name: 'USA (Provider 1)', days: 7, price: 1800000, flag: '🇺🇸' },
-  { countryId: 11, name: 'USA (Provider 1)', days: 28, price: 2700000, flag: '🇺🇸' },
-  
-  { countryId: 12, name: 'USA (Provider 2)', days: 7, price: 1800000, flag: '🇺🇸' },
-  { countryId: 12, name: 'USA (Provider 2)', days: 30, price: 2850000, flag: '🇺🇸' },
-  { countryId: 12, name: 'USA (Provider 2)', days: 180, price: 15000000, flag: '🇺🇸' },
-  { countryId: 12, name: 'USA (Provider 2)', days: 360, price: 28500000, flag: '🇺🇸' },
-  
-  { countryId: 13, name: 'UK', days: 30, price: 3000000, flag: '🇬🇧' },
-  { countryId: 13, name: 'UK', days: 180, price: 6000000, flag: '🇬🇧' },
-  { countryId: 13, name: 'UK', days: 360, price: 8250000, flag: '🇬🇧' },
-  
-  { countryId: 14, name: 'Canada', days: 30, price: 3000000, flag: '🇨🇦' },
-  { countryId: 9, name: 'Australia', days: 30, price: 4500000, flag: '🇦🇺' },
-  { countryId: 15, name: 'Hong Kong', days: 30, price: 3300000, flag: '🇭🇰' },
-];
 
 const PROVIDERS = ['All', 'USA (Provider 1)', 'USA (Provider 2)', 'UK', 'Canada', 'Australia', 'Hong Kong'];
 const DURATIONS = ['All', 1, 7, 28, 30, 180, 360];
@@ -68,27 +49,25 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
 
 export default function RentalsPage() {
   const queryClient = useQueryClient();
-  const { data: rentalsData, isLoading } = useRentals();
-  const [smsCodes, setSmsCodes] = useState<Record<string, any>>({});
+  const { data: rentalsData, isLoading: rentalsLoading } = useRentals();
+  const { data: plansData, isLoading: plansLoading } = useRentalProducts();
   
+  const [smsCodes, setSmsCodes] = useState<Record<string, any>>({});
   const [selectedProvider, setSelectedProvider] = useState('All');
   const [selectedDuration, setSelectedDuration] = useState<number | string>('All');
   const [searchQuery, setSearchQuery] = useState('');
-
-  // FIX 1: State to track which specific button is processing
   const [buyingPlanId, setBuyingPlanId] = useState<string | null>(null);
 
   const buyMutation = useMutation({
     mutationFn: async (plan: any) => {
-      // Set the specific plan ID
-      const planId = `${plan.countryId}-${plan.days}`;
-      setBuyingPlanId(planId);
+      const countryId = parseInt(plan.description.replace('countryId:', ''));
+      setBuyingPlanId(plan.id);
       
       const { data } = await api.post('/api/v1/rentals/buy', {
-        countryId: plan.countryId,
-        days: plan.days,
-        priceCents: plan.price,
-        countryName: plan.name,
+        countryId: countryId,
+        days: parseInt(plan.duration),
+        priceCents: plan.price_cents,
+        countryName: plan.brand,
       });
       return data;
     },
@@ -96,8 +75,6 @@ export default function RentalsPage() {
       queryClient.invalidateQueries({ queryKey: ['rentals'] });
       queryClient.invalidateQueries({ queryKey: ['balance'] });
       toast.success('Rental purchased successfully!');
-      
-      // FIX 2: Auto-scroll to Active Rentals
       setTimeout(() => {
         document.getElementById('active-rentals-section')?.scrollIntoView({ behavior: 'smooth' });
       }, 500);
@@ -106,9 +83,7 @@ export default function RentalsPage() {
       console.error("BUY RENTAL ERROR:", err.response?.data || err.message);
       toast.error(err.response?.data?.error || err.message || 'Failed to buy.');
     },
-    onSettled: () => {
-      setBuyingPlanId(null);
-    }
+    onSettled: () => setBuyingPlanId(null)
   });
 
   const checkSmsMutation = useMutation({
@@ -126,9 +101,11 @@ export default function RentalsPage() {
     },
   });
 
-  const filteredPlans = RENTAL_PLANS.filter((plan) => {
-    const matchProvider = selectedProvider === 'All' || plan.name === selectedProvider;
-    const matchDuration = selectedDuration === 'All' || plan.days === Number(selectedDuration);
+  const plans = plansData?.products || [];
+
+  const filteredPlans = plans.filter((plan: any) => {
+    const matchProvider = selectedProvider === 'All' || plan.brand === selectedProvider;
+    const matchDuration = selectedDuration === 'All' || parseInt(plan.duration) === Number(selectedDuration);
     const matchSearch = plan.name.toLowerCase().includes(searchQuery.toLowerCase());
     return matchProvider && matchDuration && matchSearch;
   });
@@ -197,49 +174,60 @@ export default function RentalsPage() {
 
         {/* BUY SECTION */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredPlans.map((plan, i) => {
-            const planId = `${plan.countryId}-${plan.days}`;
-            const isThisPlanProcessing = buyingPlanId === planId;
+          {plansLoading ? (
+             <div className="col-span-full text-center text-slate-500 py-8">Loading plans...</div>
+          ) : filteredPlans.length === 0 ? (
+             <div className="col-span-full text-center text-slate-500 py-8">No plans match your filter.</div>
+          ) : (
+            filteredPlans.map((plan: any, i: number) => {
+              const isThisPlanProcessing = buyingPlanId === plan.id;
+              // Get flag based on brand
+              const flag = plan.brand.includes('USA') ? '🇺🇸' : 
+                           plan.brand === 'UK' ? '🇬🇧' : 
+                           plan.brand === 'Canada' ? '🇨🇦' : 
+                           plan.brand === 'Australia' ? '🇦🇺' : 
+                           plan.brand === 'Hong Kong' ? '🇭🇰' : '🌍';
 
-            return (
-              <Card key={i} className="bg-slate-900 border-slate-800">
-                <CardContent className="p-6">
-                  <div className="flex justify-between items-start mb-4">
-                     <div className="flex items-center gap-2">
-                       <span className="text-3xl">{plan.flag}</span>
-                       <div>
-                         <h3 className="text-lg font-bold text-white">{plan.name}</h3>
-                         <p className="text-slate-400 text-sm">{plan.days} Days Rental</p>
+              return (
+                <Card key={i} className="bg-slate-900 border-slate-800">
+                  <CardContent className="p-6">
+                    <div className="flex justify-between items-start mb-4">
+                       <div className="flex items-center gap-2">
+                         <span className="text-3xl">{flag}</span>
+                         <div>
+                           <h3 className="text-lg font-bold text-white">{plan.brand}</h3>
+                           <p className="text-slate-400 text-sm">{plan.duration} Days Rental</p>
+                         </div>
                        </div>
-                     </div>
-                     <div className="text-right">
-                       <div className="text-xl font-bold text-blue-500">
-                         ₦{(plan.price / 100).toLocaleString()}
+                       <div className="text-right">
+                         <div className="text-xl font-bold text-blue-500">
+                           ₦{(plan.price_cents / 100).toLocaleString()}
+                         </div>
+                         <div className="text-xs text-slate-500">${(plan.price_cents / 150000).toFixed(2)}</div>
                        </div>
-                       <div className="text-xs text-slate-500">${(plan.price / 150000).toFixed(2)}</div>
-                     </div>
-                  </div>
-                  <Button 
-                    onClick={() => buyMutation.mutate(plan)} 
-                    disabled={buyingPlanId !== null} // Disable all buttons while one is processing
-                    className="w-full bg-blue-600 hover:bg-blue-700"
-                  >
-                    {isThisPlanProcessing ? 'Processing...' : 'Buy Rental'}
-                  </Button>
-                </CardContent>
-              </Card>
-            );
-          })}
+                    </div>
+                    <Button 
+                      onClick={() => buyMutation.mutate(plan)} 
+                      disabled={buyingPlanId !== null}
+                      className="w-full bg-blue-600 hover:bg-blue-700"
+                    >
+                      {isThisPlanProcessing ? 'Processing...' : 'Buy Rental'}
+                    </Button>
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
         </div>
 
         {/* ACTIVE RENTALS TAB */}
-        <div id="active-rentals-section"> {/* FIX: Added ID for scrolling */}
+        <div id="active-rentals-section">
           <div className="flex items-center gap-6 border-b border-slate-800 mb-4">
             <button className="pb-2 text-white font-bold border-b-2 border-blue-500">Active Rentals</button>
             <button className="pb-2 text-slate-400 hover:text-white transition-colors">Rental History</button>
           </div>
 
-          {isLoading ? (
+          {rentalsLoading ? (
             <p className="text-slate-400">Loading...</p>
           ) : rentals.length === 0 ? (
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-500">
