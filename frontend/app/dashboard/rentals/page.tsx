@@ -64,11 +64,11 @@ export default function RentalsPage() {
       setBuyingPlanId(plan.id);
       
       const { data } = await api.post('/api/v1/rentals/buy', {
-        countryId: countryId,
-        days: parseInt(plan.duration),
-        priceCents: plan.price_cents,
-        countryName: plan.brand,
-      });
+  countryId: countryId,
+  days: parseInt(plan.duration),
+  priceCents: parseInt(plan.price_cents, 10), // ensure number
+  countryName: plan.brand,
+});
       return data;
     },
     onSuccess: () => {
