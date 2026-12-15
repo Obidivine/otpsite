@@ -123,7 +123,7 @@ export default function RentalsPage() {
           <div>
             <h3 className="font-bold text-amber-500">Important Rental Rules</h3>
             <ul className="text-sm text-amber-200/70 mt-1 list-disc list-inside space-y-1">
-              <li><strong>SMS Only:</strong> These numbers cannot make calls or send SMS. They are strictly for receiving codes.</li>
+              <li><strong>SMS Only:</strong> These numbers cannot make calls. They are strictly for receiving codes.</li>
               <li><strong>No Financial Services:</strong> Do not use these numbers for Banks, Crypto (Binance, etc.), or PayPal. They will fail.</li>
               <li><strong>Refunds:</strong> Refundable within 2 hours ONLY if no SMS was received.</li>
               <li><strong>Fair Use:</strong> Maximum of 25 SMS per day per number.</li>
@@ -133,7 +133,7 @@ export default function RentalsPage() {
 
         <div>
           <h1 className="text-3xl font-bold text-white">Long-Term Numbers</h1>
-          <p className="text-slate-400">Rent real mobile numbers for weeks or months. Receive SMS codes directly on your dashboard.</p>
+          <p className="text-slate-400"> Own a number you can use to get SMS codes multiple times from platforms of your choice.</p>
         </div>
 
         {/* FILTERS */}
