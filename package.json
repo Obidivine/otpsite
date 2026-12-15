@@ -25,5 +25,8 @@
     "nodemailer": "^10.6.1",
     "pg": "^8.23.0",
     "twilio": "^6.1.1"
+  },
+  "devDependencies": {
+    "supabase": "^3.6.0"
   }
 }

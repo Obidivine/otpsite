@@ -20,7 +20,7 @@ router.get('/', authenticateToken, async (req, res) => {
 
 // POST /api/v1/rentals/buy
 router.post('/buy', authenticateToken, async (req, res) => {
-  const { countryId, days, priceCents, countryName } = req.body;
+  const { countryId, days, priceCents, countryName, service = 'whatsapp' } = req.body;
   const userId = req.user.id;
 
   // Force numeric values to prevent string comparison bugs
@@ -63,7 +63,7 @@ router.post('/buy', authenticateToken, async (req, res) => {
       [userId, -price, Date.now(), `Rental: ${countryName} - ${rentalDays} Days`]
     );
 
-    const providerResult = await telecomService.buyRental(countryId, rentalDays);
+    const providerResult = await telecomService.buyRental(countryId, rentalDays, service, 'smspool');
 
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + rentalDays);

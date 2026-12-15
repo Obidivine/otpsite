@@ -150,21 +150,21 @@ class SMSPoolProvider extends ProviderInterface {
   
   // --- LONG TERM RENTALS ---
   
-      async buyRental(countryId, days) {
-    const result = await this._post('/purchase/rental', {
-      id: countryId,
-      days: days,
-    });
+        async buyRental(countryId, days) {
+  const result = await this._post('/purchase/rental', {
+    id: countryId,
+    days: days,
+  });
 
-    if (!result.success || !result.order_code) {
-      throw new Error(result.message || 'Failed to purchase rental.');
-    }
-
-    return {
-      orderCode: result.order_code,
-      phoneNumber: result.number,
-    };
+  if (!result.success || !result.order_code) {
+    throw new Error(result.message || 'Failed to purchase rental.');
   }
+
+  return {
+    orderCode: result.order_code,
+    phoneNumber: result.number,
+  };
+}
 
     async pollRentalMessages(orderCode) {
     const result = await this._post('/rental/retrieve_messages', {

@@ -66,8 +66,9 @@ export default function RentalsPage() {
       const { data } = await api.post('/api/v1/rentals/buy', {
   countryId: countryId,
   days: parseInt(plan.duration),
-  priceCents: parseInt(plan.price_cents, 10), // ensure number
+  priceCents: parseInt(plan.price_cents, 10),
   countryName: plan.brand,
+  service: 'whatsapp', // <-- Add this (or let user pick)
 });
       return data;
     },
