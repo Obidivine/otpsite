@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.otp360.store'),
   title: 'OTP360 | Your Digital Utility Hub',
-  description: 'Foreign OTP numbers, Long-Term Rentals, VPNs, Social Media Logs, and Boosting. Pay in Naira. Instant delivery. Everything you need to scale.',
+  description: 'Foreign OTP numbers, personal Foreign SIM , VPNs, Social Media Logs, and Boosting. Pay in Naira. Instant delivery. Everything you need to scale.',
   
   verification: {
     google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6-RosNLEbVIyaqA',
