@@ -12,19 +12,20 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.otp360.store'),
-  title: 'OTP360 | Buy Foreign Numbers for OTP Verification',
-  description: 'Get verification numbers at cheap rates. US/UK WhatsApp from ₦2,200, Signal from ₦1,850, Telegram from ₦1,950. Pay in Naira, receive codes instantly.',
+  title: 'OTP360 | Your Digital Utility Hub',
+  description: 'Foreign OTP numbers, Long-Term Rentals, VPNs, Social Media Logs, and Boosting. Pay in Naira. Instant delivery. Everything you need to scale.',
   
-verification: {
-    google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6-RosNLEbVIyaqA', // e.g., 'abc123xyz'
+  verification: {
+    google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6-RosNLEbVIyaqA',
     other: {
-      'msvalidate.01': 'E4802F8828F01C2180201DE02A5E9D81', // <-- ADD THIS
+      'msvalidate.01': 'E4802F8828F01C2180201DE02A5E9D81',
     },
-  }, 
+  },
+  
   openGraph: {
-    title: 'OTP360 | Cheap Foreign Numbers for OTP',
-    description: 'Foreign WhatsApp from ₦2,200, Signal from ₦1,850, Telegram from ₦1,950. Pay in Naira and get your code instantly.',
-    url: 'https://otp360.store',
+    title: 'OTP360 | Your Digital Utility Hub',
+    description: 'OTP numbers, personal SIM number, VPNs, Social Logs, and Boosting. Pay in Naira. Instant delivery.',
+    url: 'https://www.otp360.store',
     siteName: 'OTP360.store',
     locale: 'en_NG',
     type: 'website',
@@ -32,8 +33,8 @@ verification: {
   
   twitter: {
     card: 'summary_large_image',
-    title: 'OTP360 | Cheap Foreign Numbers for OTP',
-    description: 'Foreign WhatsApp from ₦2,200, Signal from ₦1,850, Telegram from ₦1,950. Pay in Naira and get your code instantly.',
+    title: 'OTP360 | Your Digital Utility Hub',
+    description: 'OTP numbers, Long-Term Rentals, VPNs, Social Logs, and Boosting. Pay in Naira. Instant delivery.',
   },
   
   manifest: "/manifest.ts",
