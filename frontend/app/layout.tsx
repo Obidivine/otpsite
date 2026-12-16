@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.otp360.store'),
   title: 'OTP360 | Your Digital Utility Hub',
-  description: 'Foreign OTP numbers, personal Foreign SIM , VPNs, Social Media Logs, and Boosting. Pay in Naira. Instant delivery. Everything you need to scale.',
+  description: 'Foreign OTP numbers, Long-Term Rentals, VPNs, Social Media Logs, and Boosting. Pay in Naira. Instant delivery.',
   
   verification: {
     google: 'DFZakQNabXhXqZl3PLlTcBorRKWt6-RosNLEbVIyaqA',
@@ -24,17 +24,26 @@ export const metadata: Metadata = {
   
   openGraph: {
     title: 'OTP360 | Your Digital Utility Hub',
-    description: 'OTP numbers, personal SIM number, VPNs, Social Logs, and Boosting. Pay in Naira. Instant delivery.',
+    description: 'OTP verification numbers, Foreign SIM Rentals, VPNs, Social Logs, and Boosting. Pay in Naira. Instant delivery.',
     url: 'https://www.otp360.store',
     siteName: 'OTP360.store',
     locale: 'en_NG',
     type: 'website',
+    images: [
+      {
+        url: '/opengraph-image',
+        width: 1200,
+        height: 630,
+        alt: 'OTP360 - Your Digital Utility Hub',
+      },
+    ],
   },
   
   twitter: {
     card: 'summary_large_image',
     title: 'OTP360 | Your Digital Utility Hub',
     description: 'OTP numbers, Long-Term Rentals, VPNs, Social Logs, and Boosting. Pay in Naira. Instant delivery.',
+    images: ['/opengraph-image'],
   },
   
   manifest: "/manifest.ts",
