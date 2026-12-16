@@ -70,7 +70,7 @@ function Hero() {
           </h1>
 
           <p className="mt-6 text-lg text-slate-400 max-w-lg mx-auto lg:mx-0 leading-relaxed">
-            OTP numbers, Long-Term Rentals, VPNs, Social Media Accounts, and Boosting. Everything you need to operate and scale in the digital economy. Pay in Naira.
+            OTP numbers, foreign SIM rentals, VPNs, Social Media Accounts, and Boosting. Everything you need to operate and scale in the digital economy. Pay in Naira.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
