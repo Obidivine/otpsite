@@ -124,7 +124,7 @@ function Hero() {
                  </div>
                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-4">
                     <Calendar className="h-5 w-5 text-teal-500 mb-2" />
-                    <h4 className="text-sm font-bold text-white">Long-Term</h4>
+                    <h4 className="text-sm font-bold text-white">Personal Foreign SIM rental</h4>
                     <p className="text-xs text-slate-500 mt-1">Monthly rentals</p>
                  </div>
                  <div className="bg-slate-950 border border-slate-800 rounded-xl p-4">
@@ -155,7 +155,7 @@ function OurServices() {
       color: 'text-blue-500',
     },
     {
-      title: 'Long-Term Rentals',
+      title: 'personal foreign SIM rental',
       desc: 'Rent real mobile numbers for weeks or months. Receive SMS codes multiple times.',
       icon: Calendar,
       color: 'text-teal-500',
