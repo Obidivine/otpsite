@@ -37,7 +37,7 @@ export default async function Image() {
         
         {/* Description */}
         <div style={{ fontSize: 28, color: '#94a3b8', textAlign: 'center', maxWidth: 900, lineHeight: 1.4 }}>
-          OTP Numbers · Long-Term Rentals · VPNs · Social Logs · Boosting
+          OTP Verification Numbers · personal Foreign SIM · VPNs · Social Logs · Boosting
         </div>
 
         {/* Bottom Accent Bar */}
