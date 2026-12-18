@@ -191,21 +191,11 @@ router.post('/forgot-password', async (req, res) => {
 
     const resetLink = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
     
-    await transporter.sendMail({
+        await transporter.sendMail({
       from: '"OTP360 Support" <otpreseller360@gmail.com>',
       to: email,
       subject: 'Reset your OTP360 Password',
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 10px; background-color: #ffffff;">
-          <h2 style="color: #0f172a; margin-bottom: 20px;">Reset your OTP360 Password</h2>
-          <p style="color: #475569; font-size: 16px; line-height: 1.5;">Hello,</p>
-          <p style="color: #475569; font-size: 16px; line-height: 1.5;">We received a request to reset the password for your OTP360 account. Click the button below to choose a new password:</p>
-          <div style="text-align: center; margin: 30px 0;">
-            <a href="${resetLink}" style="background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Reset My Password</a>
-          </div>
-          <p style="color: #475569; font-size: 14px; line-height: 1.5;">This link is valid for <strong>15 minutes</strong>.</p>
-        </div>
-      `,
+      text: `Click this link to reset your OTP360 password: ${resetLink}\n\nThis link is valid for 15 minutes.`,
     });
     return res.status(200).json({ success: true, message: 'Email sent.' });
   } catch (err) {
