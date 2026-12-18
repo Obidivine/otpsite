@@ -1,26 +1,36 @@
 // frontend/app/reviews/page.tsx
+'use client';
+
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { LandingHeader } from '@/components/LandingHeader';
 import { LandingFooter } from '@/components/LandingFooter';
 import { Star, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
-// Since this is a public page, we fetch the data directly on the server.
-async function getReviews() {
-  try {
-    // Replace with your actual Railway URL if testing locally
-    const res = await fetch('https://otpsite-production-12a673dc.up.railway.app/api/v1/public/reviews', {
-      next: { revalidate: 3600 } // Cache the data for 1 hour so it loads fast
-    });
-    if (!res.ok) return null;
-    return res.json();
-  } catch (err) {
-    return null;
-  }
-}
+export default function ReviewsPage() {
+  const [data, setData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-export default async function ReviewsPage() {
-  const data = await getReviews();
-  
+  useEffect(() => {
+    async function fetchReviews() {
+      try {
+        // Use your ngrok URL here, or NEXT_PUBLIC_API_URL from env
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://tobie-graybearded-louis.ngrok-free.dev';
+        const res = await fetch(`${apiUrl}/api/v1/public/reviews`);
+        if (res.ok) {
+          const json = await res.json();
+          setData(json);
+        }
+      } catch (err) {
+        console.error('Failed to fetch reviews:', err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchReviews();
+  }, []);
+
   const averageRating = data?.average_rating || "5.0";
   const totalReviews = data?.total_reviews || 0;
   const reviews = data?.reviews || [];
@@ -32,7 +42,6 @@ export default async function ReviewsPage() {
       <main className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto">
           
-          {/* Header Section */}
           <div className="text-center mb-16">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-green-950/50 border border-green-900 text-green-400 text-xs font-semibold mb-6">
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -46,21 +55,29 @@ export default async function ReviewsPage() {
             </p>
           </div>
 
-          {/* Rating Summary Card */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center mb-12 shadow-2xl">
-            <div className="text-6xl font-black text-white mb-4">{averageRating}</div>
-            <div className="flex justify-center gap-1 text-yellow-500 mb-4">
-              {[1, 2, 3, 4, 5].map((s) => (
-                <Star key={s} className={`h-6 w-6 ${s <= Math.round(Number(averageRating)) ? 'fill-current' : 'text-slate-700'}`} />
-              ))}
-            </div>
-            <p className="text-slate-400 font-medium">
-              Based on {totalReviews} verified session ratings
-            </p>
+            {isLoading ? (
+              <Skeleton className="h-16 w-24 mx-auto bg-slate-800" />
+            ) : (
+              <>
+                <div className="text-6xl font-black text-white mb-4">{averageRating}</div>
+                <div className="flex justify-center gap-1 text-yellow-500 mb-4">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star key={s} className={`h-6 w-6 ${s <= Math.round(Number(averageRating)) ? 'fill-current' : 'text-slate-700'}`} />
+                  ))}
+                </div>
+                <p className="text-slate-400 font-medium">
+                  Based on {totalReviews} verified session ratings
+                </p>
+              </>
+            )}
           </div>
 
-          {/* Reviews Grid */}
-          {reviews.length === 0 ? (
+          {isLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-40 rounded-xl bg-slate-800" />)}
+            </div>
+          ) : reviews.length === 0 ? (
             <div className="text-center p-12 bg-slate-900 rounded-xl border border-slate-800 text-slate-500">
               No reviews yet. Be the first to rate a session!
             </div>
@@ -93,7 +110,6 @@ export default async function ReviewsPage() {
             </div>
           )}
 
-          {/* CTA */}
           <div className="mt-16 text-center">
             <h2 className="text-2xl font-bold text-white mb-4">Ready to join them?</h2>
             <Link 
