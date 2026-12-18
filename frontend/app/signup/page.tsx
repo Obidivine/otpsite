@@ -103,23 +103,7 @@ function SignupForm() {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="phoneNumber" className="text-slate-300">
-                WhatsApp Number <span className="text-slate-500 text-xs">(Optional)</span>
-              </Label>
-              <Input
-                id="phoneNumber"
-                type="tel"
-                placeholder="+234 801 234 5678"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-                className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600"
-              />
-              <p className="text-xs text-slate-500">
-                Add your WhatsApp number for faster support and important updates. We never share it.
-              </p>
-            </div>
-
+            
             <div className="space-y-2">
               <Label htmlFor="password" className="text-slate-300">Password</Label>
               <Input
@@ -143,6 +127,24 @@ function SignupForm() {
                 className="bg-slate-950 border-slate-700 text-white"
               />
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phoneNumber" className="text-slate-300">
+                Phone Number <span className="text-slate-500 text-xs">(Optional)</span>
+              </Label>
+              <Input
+                id="phoneNumber"
+                type="tel"
+                placeholder="+234 801 234 5678"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600"
+              />
+              <p className="text-xs text-slate-500">
+                for faster support and important updates through SMS & Whatsapp.
+              </p>
+            </div>
+
 
             {error && (
               <div className="text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-md p-3">
