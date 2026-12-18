@@ -60,24 +60,12 @@ router.post('/signup', authLimiter, async (req, res) => {
     }
 
     // 3. Send Verification Code Email (no link)
-    try {
+        try {
       await transporter.sendMail({
         from: '"OTP360 Support" <otpreseller360@gmail.com>',
         to: email,
-        subject: 'Your OTP360 Verification Code',
-        html: `
-          <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 40px 20px; text-align: center;">
-            <div style="max-width: 500px; margin: 0 auto; background-color: #1e293b; padding: 30px; border-radius: 12px; border: 1px solid #334155;">
-              <h2 style="color: #ffffff; margin-bottom: 20px;">Verify your email</h2>
-              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">Welcome to OTP360! Enter this code to verify your email address:</p>
-              <div style="background-color: #0f172a; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #334155;">
-                <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #3b82f6;">${verificationCode}</span>
-              </div>
-              <p style="color: #94a3b8; font-size: 14px;">This code expires in 15 minutes.</p>
-              <p style="color: #64748b; font-size: 12px; margin-top: 30px;">If you didn't create an account, you can safely ignore this email.</p>
-            </div>
-          </div>
-        `,
+        subject: 'OTP360 Verification Code',
+        text: `Your OTP360 verification code is: ${verificationCode}\n\nThis code expires in 15 minutes.\n\nIf you didn't create an account, you can safely ignore this email.`,
       });
     } catch (emailErr) {
       console.error('[VERIFICATION EMAIL ERROR]:', emailErr.message);
@@ -154,22 +142,11 @@ router.post('/resend-verification', authLimiter, async (req, res) => {
 
     await db.query('UPDATE public.users SET verification_token = $1 WHERE id = $2', [tokenPayload, userRes.rows[0].id]);
 
-    await transporter.sendMail({
+        await transporter.sendMail({
       from: '"OTP360 Support" <otpreseller360@gmail.com>',
       to: email,
       subject: 'Your new OTP360 Verification Code',
-      html: `
-        <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 40px 20px; text-align: center;">
-          <div style="max-width: 500px; margin: 0 auto; background-color: #1e293b; padding: 30px; border-radius: 12px; border: 1px solid #334155;">
-            <h2 style="color: #ffffff; margin-bottom: 20px;">New Verification Code</h2>
-            <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">Here is your new code:</p>
-            <div style="background-color: #0f172a; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #334155;">
-              <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #3b82f6;">${verificationCode}</span>
-            </div>
-            <p style="color: #94a3b8; font-size: 14px;">This code expires in 15 minutes.</p>
-          </div>
-        </div>
-      `,
+      text: `Here is your new OTP360 verification code: ${verificationCode}\n\nThis code expires in 15 minutes.`,
     });
 
     return res.status(200).json({ success: true, message: 'Verification code sent.' });
