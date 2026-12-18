@@ -11,7 +11,6 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 
-// 1. Wrap the actual form in a Suspense boundary
 export default function SignupPage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-slate-950 flex items-center justify-center text-white">Loading...</div>}>
@@ -20,15 +19,15 @@ export default function SignupPage() {
   );
 }
 
-// 2. The form component reads the URL
 function SignupForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const refCode = searchParams.get('ref'); // <-- Gets the referral code from the URL
+  const refCode = searchParams.get('ref');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState(''); // <-- Added
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -50,11 +49,12 @@ function SignupForm() {
       await api.post('/api/v1/auth/signup', {
         email,
         password,
-        referralCode: refCode, // <-- Sends the code to your backend
+        phoneNumber, // <-- Send phone number
+        referralCode: refCode,
       });
 
       toast.success('Account created!', {
-        description: 'Please check your email inbox (or spam folder) to verify your account.',
+        description: 'Please check your email inbox (or spam folder) for your 6-digit verification code.',
         duration: 8000, 
       });
       
@@ -82,7 +82,6 @@ function SignupForm() {
         </CardHeader>
         <CardContent>
           
-          {/* Show a nice banner if they used a referral link */}
           {refCode && (
             <div className="mb-4 p-3 bg-green-950/50 border border-green-900 rounded-lg text-green-400 text-sm text-center">
               🎉 You were referred! Sign up and make your first purchase to unlock your friend's ₦1,000 bonus.
@@ -102,6 +101,23 @@ function SignupForm() {
                 onChange={(e) => setEmail(e.target.value)}
                 className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600"
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phoneNumber" className="text-slate-300">
+                WhatsApp Number <span className="text-slate-500 text-xs">(Optional)</span>
+              </Label>
+              <Input
+                id="phoneNumber"
+                type="tel"
+                placeholder="+234 801 234 5678"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className="bg-slate-950 border-slate-700 text-white placeholder:text-slate-600"
+              />
+              <p className="text-xs text-slate-500">
+                Add your WhatsApp number for faster support and important updates. We never share it.
+              </p>
             </div>
 
             <div className="space-y-2">

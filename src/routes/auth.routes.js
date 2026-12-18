@@ -20,7 +20,7 @@ const transporter = nodemailer.createTransport({
 
 // POST /api/v1/auth/signup
 router.post('/signup', authLimiter, async (req, res) => {
-  const { email, password, referralCode } = req.body;
+  const { email, password, referralCode, phoneNumber } = req.body; // <-- Added phoneNumber
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
@@ -33,9 +33,16 @@ router.post('/signup', authLimiter, async (req, res) => {
   try {
     const user = await userService.createUser(email, password);
     
-    // 1. Generate Verification Token
-    const token = crypto.randomBytes(32).toString('hex');
-    await db.query('UPDATE public.users SET verification_token = $1 WHERE id = $2', [token, user.id]);
+    // 1. Generate 6-digit verification code with 15-minute expiry
+    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
+    const tokenPayload = `${verificationCode}:${expiresAt}`;
+
+    // Save verification code + phone number
+    await db.query(
+      'UPDATE public.users SET verification_token = $1, phone_number = $2 WHERE id = $3',
+      [tokenPayload, phoneNumber || null, user.id]
+    );
     
     // 2. Handle Referral Link
     if (referralCode) {
@@ -52,21 +59,21 @@ router.post('/signup', authLimiter, async (req, res) => {
       }
     }
 
-    // 3. Send Verification Email
-    const verifyLink = `${process.env.FRONTEND_URL}/verify-email?token=${token}`;
+    // 3. Send Verification Code Email (no link)
     try {
       await transporter.sendMail({
         from: '"OTP360 Support" <otpreseller360@gmail.com>',
         to: email,
-        subject: 'Please verify your OTP360 account',
+        subject: 'Your OTP360 Verification Code',
         html: `
           <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 40px 20px; text-align: center;">
             <div style="max-width: 500px; margin: 0 auto; background-color: #1e293b; padding: 30px; border-radius: 12px; border: 1px solid #334155;">
               <h2 style="color: #ffffff; margin-bottom: 20px;">Verify your email</h2>
-              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">Welcome to OTP360! Please click the button below to verify your email address and activate your account.</p>
-              <a href="${verifyLink}" style="display: inline-block; background-color: #3b82f6; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; margin-top: 20px;">
-                Verify My Account
-              </a>
+              <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">Welcome to OTP360! Enter this code to verify your email address:</p>
+              <div style="background-color: #0f172a; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #334155;">
+                <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #3b82f6;">${verificationCode}</span>
+              </div>
+              <p style="color: #94a3b8; font-size: 14px;">This code expires in 15 minutes.</p>
               <p style="color: #64748b; font-size: 12px; margin-top: 30px;">If you didn't create an account, you can safely ignore this email.</p>
             </div>
           </div>
@@ -78,7 +85,7 @@ router.post('/signup', authLimiter, async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: 'Account created. Please check your email to verify.',
+      message: 'Account created. Please check your email for the 6-digit code.',
       email: user.email
     });
   } catch (error) {
@@ -89,18 +96,86 @@ router.post('/signup', authLimiter, async (req, res) => {
 
 // POST /api/v1/auth/verify-email
 router.post('/verify-email', async (req, res) => {
-  const { token } = req.body;
-  if (!token) return res.status(400).json({ error: 'Token is required.' });
+  const { email, code } = req.body;
+  if (!email || !code) return res.status(400).json({ error: 'Email and code are required.' });
 
   try {
-    const userRes = await db.query('SELECT id FROM public.users WHERE verification_token = $1', [token]);
+    const userRes = await db.query(
+      'SELECT id, verification_token FROM public.users WHERE email = $1',
+      [email.toLowerCase().trim()]
+    );
     if (userRes.rows.length === 0) {
-      return res.status(400).json({ error: 'Invalid or expired verification link.' });
+      return res.status(400).json({ error: 'Invalid email or code.' });
     }
+
+    const storedToken = userRes.rows[0].verification_token;
+    if (!storedToken) {
+      return res.status(400).json({ error: 'No verification pending for this email.' });
+    }
+
+    const [storedCode, expiry] = storedToken.split(':');
+    const currentTime = Math.floor(Date.now() / 1000);
+
+    if (storedCode !== code) {
+      return res.status(400).json({ error: 'Invalid verification code.' });
+    }
+    if (currentTime > parseInt(expiry)) {
+      return res.status(400).json({ error: 'Verification code has expired. Please request a new one.' });
+    }
+
     await db.query('UPDATE public.users SET is_verified = TRUE, verification_token = NULL WHERE id = $1', [userRes.rows[0].id]);
     return res.status(200).json({ success: true, message: 'Email verified successfully!' });
   } catch (err) {
+    console.error('[VERIFY EMAIL ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to verify email.' });
+  }
+});
+
+// POST /api/v1/auth/resend-verification
+router.post('/resend-verification', authLimiter, async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: 'Email is required.' });
+
+  try {
+    const userRes = await db.query(
+      'SELECT id, is_verified FROM public.users WHERE email = $1',
+      [email.toLowerCase().trim()]
+    );
+    if (userRes.rows.length === 0) {
+      return res.status(200).json({ success: true, message: 'If that email exists, a code has been sent.' });
+    }
+    if (userRes.rows[0].is_verified) {
+      return res.status(400).json({ error: 'Email is already verified.' });
+    }
+
+    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
+    const tokenPayload = `${verificationCode}:${expiresAt}`;
+
+    await db.query('UPDATE public.users SET verification_token = $1 WHERE id = $2', [tokenPayload, userRes.rows[0].id]);
+
+    await transporter.sendMail({
+      from: '"OTP360 Support" <otpreseller360@gmail.com>',
+      to: email,
+      subject: 'Your new OTP360 Verification Code',
+      html: `
+        <div style="font-family: Arial, sans-serif; background-color: #0f172a; color: #ffffff; padding: 40px 20px; text-align: center;">
+          <div style="max-width: 500px; margin: 0 auto; background-color: #1e293b; padding: 30px; border-radius: 12px; border: 1px solid #334155;">
+            <h2 style="color: #ffffff; margin-bottom: 20px;">New Verification Code</h2>
+            <p style="color: #94a3b8; font-size: 16px; line-height: 1.5;">Here is your new code:</p>
+            <div style="background-color: #0f172a; padding: 20px; border-radius: 8px; margin: 20px 0; border: 1px solid #334155;">
+              <span style="font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #3b82f6;">${verificationCode}</span>
+            </div>
+            <p style="color: #94a3b8; font-size: 14px;">This code expires in 15 minutes.</p>
+          </div>
+        </div>
+      `,
+    });
+
+    return res.status(200).json({ success: true, message: 'Verification code sent.' });
+  } catch (err) {
+    console.error('[RESEND VERIFICATION ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to resend verification code.' });
   }
 });
 
@@ -186,8 +261,6 @@ router.post('/reset-password', async (req, res) => {
 // GET /api/v1/auth/referral-stats
 router.get('/referral-stats', authenticateToken, async (req, res) => {
   try {
-    // Count how many users were referred by this user AND have made a purchase
-    // (has_claimed_referral = true means the referrer got the bonus)
     const { rows } = await db.query(
       `SELECT COUNT(*) as count 
        FROM public.users 
@@ -196,11 +269,7 @@ router.get('/referral-stats', authenticateToken, async (req, res) => {
     );
     
     const referralCount = parseInt(rows[0].count, 10);
-    
-    return res.status(200).json({ 
-      success: true, 
-      referralCount 
-    });
+    return res.status(200).json({ success: true, referralCount });
   } catch (err) {
     console.error('[REFERRAL STATS ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to fetch referral stats.' });
