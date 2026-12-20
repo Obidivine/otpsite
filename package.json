@@ -24,6 +24,7 @@
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^10.6.1",
     "pg": "^8.23.0",
+    "resend": "^6.50.0",
     "twilio": "^6.1.1"
   },
   "devDependencies": {

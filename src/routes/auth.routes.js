@@ -5,31 +5,19 @@ const userService = require('../services/user.service');
 const db = require('../config/db');
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend'); // <-- Added Resend
 const { authLimiter } = require('../middleware/ratelimit.middleware');
 const authenticateToken = require('../middleware/auth.middleware');
 
 // ==========================================
-// TRANSPORTER — WITH HARD TIMEOUTS
+// RESEND EMAIL CLIENT (HTTP API — bypasses Render SMTP block)
 // ==========================================
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-  connectionTimeout: 10000, // 10s to open TCP
-  greetingTimeout: 10000,   // 10s for server greeting
-  socketTimeout: 15000,     // 15s of socket inactivity
-});
+const resend = new Resend(process.env.RESEND_API_KEY);
 
-transporter.verify((err) => {
-  if (err) {
-    console.error('[SMTP VERIFY FAILED] Emails will NOT send:', err.message);
-  } else {
-    console.log('[SMTP] Transporter verified — emails ready.');
-  }
-});
+// From address:
+// - During testing: 'onboarding@resend.dev' (only sends to your own Resend account email)
+// - After verifying otp360.store domain in Resend dashboard: 'OTP360 Support <noreply@otp360.store>'
+const EMAIL_FROM = process.env.EMAIL_FROM || 'OTP360 Support <onboarding@resend.dev>';
 
 // ==========================================
 // POST /api/v1/auth/signup
@@ -83,9 +71,9 @@ router.post('/signup', authLimiter, async (req, res) => {
     });
 
     // 4. Send email AFTER responding (fire-and-forget)
-    transporter
-      .sendMail({
-        from: '"OTP360 Support" <otpreseller360@gmail.com>',
+    resend.emails
+      .send({
+        from: EMAIL_FROM,
         to: email,
         subject: 'OTP360 Verification Code',
         text: `Your OTP360 verification code is: ${verificationCode}\n\nThis code expires in 15 minutes.\n\nIf you didn't create an account, you can safely ignore this email.`,
@@ -177,9 +165,9 @@ router.post('/resend-verification', authLimiter, async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Verification code sent.' });
 
-    transporter
-      .sendMail({
-        from: '"OTP360 Support" <otpreseller360@gmail.com>',
+    resend.emails
+      .send({
+        from: EMAIL_FROM,
         to: email,
         subject: 'Your new OTP360 Verification Code',
         text: `Here is your new OTP360 verification code: ${verificationCode}\n\nThis code expires in 15 minutes.`,
@@ -208,7 +196,6 @@ router.post('/login', authLimiter, async (req, res) => {
     return res.status(200).json({ success: true, ...result });
   } catch (error) {
     const status = error.statusCode || 500;
-    // If unverified, include a flag so the frontend can redirect to /verify-email
     return res.status(status).json({
       error: error.message,
       needsVerification: error.needsVerification || false,
@@ -241,9 +228,9 @@ router.post('/forgot-password', async (req, res) => {
 
     res.status(200).json({ success: true, message: 'Email sent.' });
 
-    transporter
-      .sendMail({
-        from: '"OTP360 Support" <otpreseller360@gmail.com>',
+    resend.emails
+      .send({
+        from: EMAIL_FROM,
         to: email,
         subject: 'Reset your OTP360 Password',
         text: `Click this link to reset your OTP360 password: ${resetLink}\n\nThis link is valid for 15 minutes.`,
