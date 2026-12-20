@@ -4,6 +4,7 @@
 import { useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { useAuthStore } from '@/lib/store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,8 +15,9 @@ import { toast } from 'sonner';
 function VerifyContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const setAuth = useAuthStore((s) => s.setAuth);
+
   const initialEmail = searchParams.get('email') || '';
-  const from = searchParams.get('from') || 'signup';
 
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
@@ -28,17 +30,20 @@ function VerifyContent() {
     setIsLoading(true);
 
     try {
-      await api.post('/api/v1/auth/verify-email', { email, code });
+      const { data } = await api.post('/api/v1/auth/verify-email', { email, code });
+
+      // Auto-login: store JWT + user in auth store
+      if (data.token && data.user) {
+        setAuth(data.token, data.user);
+      }
+
       setVerified(true);
       toast.success('Email successfully verified!');
 
+      // Redirect straight to dashboard
       setTimeout(() => {
-        if (from === 'login') {
-          router.push('/login');
-        } else {
-          router.push('/signup-success');
-        }
-      }, 2500);
+        router.push('/dashboard');
+      }, 2000);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to verify email.');
       setIsLoading(false);
@@ -69,9 +74,7 @@ function VerifyContent() {
             </div>
             <h1 className="text-2xl font-bold text-white">Email Successfully Verified!</h1>
             <p className="text-sm text-slate-400">
-              {from === 'login'
-                ? 'Redirecting you to login...'
-                : 'Redirecting you to your dashboard setup...'}
+              Taking you to your dashboard...
             </p>
           </CardContent>
         </Card>

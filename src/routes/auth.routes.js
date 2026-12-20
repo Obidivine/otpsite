@@ -99,14 +99,15 @@ router.post('/verify-email', async (req, res) => {
 
   try {
     const userRes = await db.query(
-      'SELECT id, verification_token FROM public.users WHERE email = $1',
+      'SELECT id, email, balance_cents, referral_code, verification_token FROM public.users WHERE email = $1',
       [email.toLowerCase().trim()]
     );
     if (userRes.rows.length === 0) {
       return res.status(400).json({ error: 'Invalid email or code.' });
     }
 
-    const storedToken = userRes.rows[0].verification_token;
+    const user = userRes.rows[0];
+    const storedToken = user.verification_token;
     if (!storedToken) {
       return res.status(400).json({ error: 'No verification pending for this email.' });
     }
@@ -125,10 +126,23 @@ router.post('/verify-email', async (req, res) => {
 
     await db.query(
       'UPDATE public.users SET is_verified = TRUE, verification_token = NULL WHERE id = $1',
-      [userRes.rows[0].id]
+      [user.id]
     );
 
-    return res.status(200).json({ success: true, message: 'Email verified successfully!' });
+    // ⬇️ Mint JWT so the user is logged in immediately after verifying
+    const token = userService.generateJwt(user.id, user.email);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Email verified successfully!',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        balance_cents: parseInt(user.balance_cents, 10),
+        referralCode: user.referral_code,
+      },
+    });
   } catch (err) {
     console.error('[VERIFY EMAIL ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to verify email.' });
