@@ -58,7 +58,7 @@ function SignupForm() {
         duration: 8000, 
       });
       
-      router.push(`/signup-success?email=${encodeURIComponent(email)}`);
+      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
       
     } catch (err: any) {
       const message =

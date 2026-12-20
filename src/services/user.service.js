@@ -1,7 +1,7 @@
 // src/services/user.service.js
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const crypto = require('crypto'); // Added for generating codes
+const crypto = require('crypto');
 const db = require('../config/db');
 
 const SALT_ROUNDS = 10;
@@ -16,7 +16,6 @@ class UserService {
     }
 
     const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
-    // Generate a random 6-character referral code
     const referralCode = crypto.randomBytes(3).toString('hex').toUpperCase();
 
     const query = `
@@ -55,6 +54,16 @@ class UserService {
       throw error;
     }
 
+    // ⬇️ THE MISSING GATE — blocks unverified accounts from logging in ⬇️
+    if (!user.is_verified) {
+      const error = new Error(
+        'Please verify your email first. Check your inbox for the 6-digit code.'
+      );
+      error.statusCode = 403;
+      error.needsVerification = true; // <-- frontend can redirect to /verify-email
+      throw error;
+    }
+
     const token = this.generateJwt(user.id, user.email);
 
     return {
@@ -63,7 +72,7 @@ class UserService {
         id: user.id,
         email: user.email,
         balance_cents: parseInt(user.balance_cents, 10),
-        referralCode: user.referral_code // <-- Send this to frontend
+        referralCode: user.referral_code
       }
     };
   }

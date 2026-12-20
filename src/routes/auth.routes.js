@@ -4,88 +4,110 @@ const router = express.Router();
 const userService = require('../services/user.service');
 const db = require('../config/db');
 const bcrypt = require('bcrypt');
-const crypto = require('crypto'); 
+const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { authLimiter } = require('../middleware/ratelimit.middleware');
 const authenticateToken = require('../middleware/auth.middleware');
 
-// Setup transporter
+// ==========================================
+// TRANSPORTER — WITH HARD TIMEOUTS
+// ==========================================
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
+  connectionTimeout: 10000, // 10s to open TCP
+  greetingTimeout: 10000,   // 10s for server greeting
+  socketTimeout: 15000,     // 15s of socket inactivity
 });
 
+transporter.verify((err) => {
+  if (err) {
+    console.error('[SMTP VERIFY FAILED] Emails will NOT send:', err.message);
+  } else {
+    console.log('[SMTP] Transporter verified — emails ready.');
+  }
+});
+
+// ==========================================
 // POST /api/v1/auth/signup
+// ==========================================
 router.post('/signup', authLimiter, async (req, res) => {
-  const { email, password, referralCode, phoneNumber } = req.body; // <-- Added phoneNumber
+  const { email, password, referralCode, phoneNumber } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
   }
-
   if (password.length < 6) {
     return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
   }
 
   try {
     const user = await userService.createUser(email, password);
-    
-    // 1. Generate 6-digit verification code with 15-minute expiry
+
+    // 1. Generate 6-digit code + 15-min expiry, store it BEFORE responding
     const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
     const tokenPayload = `${verificationCode}:${expiresAt}`;
 
-    // Save verification code + phone number
     await db.query(
       'UPDATE public.users SET verification_token = $1, phone_number = $2 WHERE id = $3',
       [tokenPayload, phoneNumber || null, user.id]
     );
-    
-    // 2. Handle Referral Link
+
+    // 2. Link referral (non-fatal)
     if (referralCode) {
       try {
         const referrerRes = await db.query(
-          'SELECT id FROM public.users WHERE referral_code = $1', 
+          'SELECT id FROM public.users WHERE referral_code = $1',
           [referralCode.toUpperCase()]
         );
         if (referrerRes.rows.length > 0) {
-          await db.query('UPDATE public.users SET referred_by = $1 WHERE id = $2', [referrerRes.rows[0].id, user.id]);
+          await db.query(
+            'UPDATE public.users SET referred_by = $1 WHERE id = $2',
+            [referrerRes.rows[0].id, user.id]
+          );
         }
       } catch (refErr) {
         console.error('[REFERRAL LINKING ERROR]:', refErr.message);
       }
     }
 
-    // 3. Send Verification Code Email (no link)
-        try {
-      await transporter.sendMail({
+    // 3. RESPOND FIRST — user gets confirmation immediately
+    res.status(201).json({
+      success: true,
+      message: 'Account created. Please check your email for the 6-digit code.',
+      email: user.email,
+    });
+
+    // 4. Send email AFTER responding (fire-and-forget)
+    transporter
+      .sendMail({
         from: '"OTP360 Support" <otpreseller360@gmail.com>',
         to: email,
         subject: 'OTP360 Verification Code',
         text: `Your OTP360 verification code is: ${verificationCode}\n\nThis code expires in 15 minutes.\n\nIf you didn't create an account, you can safely ignore this email.`,
+      })
+      .catch((emailErr) => {
+        console.error('[VERIFICATION EMAIL ERROR]:', emailErr.message);
       });
-    } catch (emailErr) {
-      console.error('[VERIFICATION EMAIL ERROR]:', emailErr.message);
-    }
 
-    return res.status(201).json({
-      success: true,
-      message: 'Account created. Please check your email for the 6-digit code.',
-      email: user.email
-    });
   } catch (error) {
     const status = error.statusCode || 500;
     return res.status(status).json({ error: error.message });
   }
 });
 
+// ==========================================
 // POST /api/v1/auth/verify-email
+// ==========================================
 router.post('/verify-email', async (req, res) => {
   const { email, code } = req.body;
-  if (!email || !code) return res.status(400).json({ error: 'Email and code are required.' });
+  if (!email || !code) {
+    return res.status(400).json({ error: 'Email and code are required.' });
+  }
 
   try {
     const userRes = await db.query(
@@ -108,10 +130,16 @@ router.post('/verify-email', async (req, res) => {
       return res.status(400).json({ error: 'Invalid verification code.' });
     }
     if (currentTime > parseInt(expiry)) {
-      return res.status(400).json({ error: 'Verification code has expired. Please request a new one.' });
+      return res.status(400).json({
+        error: 'Verification code has expired. Please request a new one.',
+      });
     }
 
-    await db.query('UPDATE public.users SET is_verified = TRUE, verification_token = NULL WHERE id = $1', [userRes.rows[0].id]);
+    await db.query(
+      'UPDATE public.users SET is_verified = TRUE, verification_token = NULL WHERE id = $1',
+      [userRes.rows[0].id]
+    );
+
     return res.status(200).json({ success: true, message: 'Email verified successfully!' });
   } catch (err) {
     console.error('[VERIFY EMAIL ERROR]:', err.message);
@@ -119,7 +147,9 @@ router.post('/verify-email', async (req, res) => {
   }
 });
 
+// ==========================================
 // POST /api/v1/auth/resend-verification
+// ==========================================
 router.post('/resend-verification', authLimiter, async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ error: 'Email is required.' });
@@ -140,37 +170,55 @@ router.post('/resend-verification', authLimiter, async (req, res) => {
     const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
     const tokenPayload = `${verificationCode}:${expiresAt}`;
 
-    await db.query('UPDATE public.users SET verification_token = $1 WHERE id = $2', [tokenPayload, userRes.rows[0].id]);
+    await db.query(
+      'UPDATE public.users SET verification_token = $1 WHERE id = $2',
+      [tokenPayload, userRes.rows[0].id]
+    );
 
-        await transporter.sendMail({
-      from: '"OTP360 Support" <otpreseller360@gmail.com>',
-      to: email,
-      subject: 'Your new OTP360 Verification Code',
-      text: `Here is your new OTP360 verification code: ${verificationCode}\n\nThis code expires in 15 minutes.`,
-    });
+    res.status(200).json({ success: true, message: 'Verification code sent.' });
 
-    return res.status(200).json({ success: true, message: 'Verification code sent.' });
+    transporter
+      .sendMail({
+        from: '"OTP360 Support" <otpreseller360@gmail.com>',
+        to: email,
+        subject: 'Your new OTP360 Verification Code',
+        text: `Here is your new OTP360 verification code: ${verificationCode}\n\nThis code expires in 15 minutes.`,
+      })
+      .catch((emailErr) => {
+        console.error('[RESEND EMAIL ERROR]:', emailErr.message);
+      });
+
   } catch (err) {
     console.error('[RESEND VERIFICATION ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to resend verification code.' });
   }
 });
 
+// ==========================================
 // POST /api/v1/auth/login
+// ==========================================
 router.post('/login', authLimiter, async (req, res) => {
   const { email, password } = req.body;
-  if (!email || !password) return res.status(400).json({ error: 'Email and password are required.' });
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
 
   try {
     const result = await userService.authenticateUser(email, password);
     return res.status(200).json({ success: true, ...result });
   } catch (error) {
     const status = error.statusCode || 500;
-    return res.status(status).json({ error: error.message });
+    // If unverified, include a flag so the frontend can redirect to /verify-email
+    return res.status(status).json({
+      error: error.message,
+      needsVerification: error.needsVerification || false,
+    });
   }
 });
 
+// ==========================================
 // POST /api/v1/auth/forgot-password
+// ==========================================
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body;
   try {
@@ -190,28 +238,43 @@ router.post('/forgot-password', async (req, res) => {
     );
 
     const resetLink = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
-    
-        await transporter.sendMail({
-      from: '"OTP360 Support" <otpreseller360@gmail.com>',
-      to: email,
-      subject: 'Reset your OTP360 Password',
-      text: `Click this link to reset your OTP360 password: ${resetLink}\n\nThis link is valid for 15 minutes.`,
-    });
-    return res.status(200).json({ success: true, message: 'Email sent.' });
+
+    res.status(200).json({ success: true, message: 'Email sent.' });
+
+    transporter
+      .sendMail({
+        from: '"OTP360 Support" <otpreseller360@gmail.com>',
+        to: email,
+        subject: 'Reset your OTP360 Password',
+        text: `Click this link to reset your OTP360 password: ${resetLink}\n\nThis link is valid for 15 minutes.`,
+      })
+      .catch((emailErr) => {
+        console.error('[FORGOT PASSWORD EMAIL ERROR]:', emailErr.message);
+      });
+
   } catch (err) {
     console.error('[FORGOT PASSWORD ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to process request.' });
   }
 });
 
+// ==========================================
 // POST /api/v1/auth/reset-password
+// ==========================================
 router.post('/reset-password', async (req, res) => {
   const { token, newPassword } = req.body;
-  if (!token || !newPassword) return res.status(400).json({ error: 'Token and new password are required.' });
+  if (!token || !newPassword) {
+    return res.status(400).json({ error: 'Token and new password are required.' });
+  }
 
   try {
-    const resetRes = await db.query('SELECT user_id FROM public.password_resets WHERE token = $1 AND expires_at > NOW()', [token]);
-    if (resetRes.rows.length === 0) return res.status(400).json({ error: 'Invalid or expired reset token.' });
+    const resetRes = await db.query(
+      'SELECT user_id FROM public.password_resets WHERE token = $1 AND expires_at > NOW()',
+      [token]
+    );
+    if (resetRes.rows.length === 0) {
+      return res.status(400).json({ error: 'Invalid or expired reset token.' });
+    }
 
     const userId = resetRes.rows[0].user_id;
     const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -225,16 +288,18 @@ router.post('/reset-password', async (req, res) => {
   }
 });
 
+// ==========================================
 // GET /api/v1/auth/referral-stats
+// ==========================================
 router.get('/referral-stats', authenticateToken, async (req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT COUNT(*) as count 
-       FROM public.users 
-       WHERE referred_by = $1 AND has_claimed_referral = TRUE`, 
+      `SELECT COUNT(*) as count
+       FROM public.users
+       WHERE referred_by = $1 AND has_claimed_referral = TRUE`,
       [req.user.id]
     );
-    
+
     const referralCount = parseInt(rows[0].count, 10);
     return res.status(200).json({ success: true, referralCount });
   } catch (err) {

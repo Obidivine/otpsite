@@ -25,9 +25,9 @@ function VerifyContent() {
     setIsLoading(true);
 
     try {
-      await api.post('/api/v1/auth/verify-email', { email, code });
-      toast.success('Email verified successfully! Redirecting to login...');
-      setTimeout(() => router.push('/login'), 2000);
+     await api.post('/api/v1/auth/verify-email', { email, code });
+	toast.success('Email verified successfully!');
+	setTimeout(() => router.push('/signup-success'), 1500);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to verify email.');
     } finally {
