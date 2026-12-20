@@ -20,7 +20,7 @@ export default function SignupSuccessPage() {
           <div className="pt-4 border-t border-slate-800">
             <Link href="/dashboard">
               <button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg transition-colors">
-               Go to your dashboard
+               Log in with your details
               </button>
             </Link>
           </div>
