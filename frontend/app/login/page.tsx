@@ -30,6 +30,11 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Verification modal state
+  const [showVerifyModal, setShowVerifyModal] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [sendingCode, setSendingCode] = useState(false);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -39,7 +44,7 @@ function LoginForm() {
       const { data } = await api.post('/api/v1/auth/login', { email, password });
       setAuth(data.token, data.user);
       toast.success('Welcome back!');
-      
+
       const redirectUrl = searchParams?.get('redirect');
       if (redirectUrl) {
         router.push(redirectUrl);
@@ -47,11 +52,35 @@ function LoginForm() {
         router.push('/dashboard');
       }
     } catch (err: any) {
-      const message = err.response?.data?.error || err.message || 'Invalid email or password.';
+      const resData = err.response?.data;
+
+      // Unverified account → show the verification modal instead of a red error
+      if (resData?.needsVerification) {
+        setPendingEmail(email);
+        setShowVerifyModal(true);
+        setLoading(false);
+        return;
+      }
+
+      const message = resData?.error || err.message || 'Invalid email or password.';
       setError(message);
       toast.error(message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSendCode() {
+    setSendingCode(true);
+    try {
+      await api.post('/api/v1/auth/resend-verification', { email: pendingEmail });
+      toast.success('Verification code sent! Check your inbox.');
+      router.push(
+        `/verify-email?email=${encodeURIComponent(pendingEmail)}&from=login`
+      );
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Could not send verification code.');
+      setSendingCode(false);
     }
   }
 
@@ -66,7 +95,7 @@ function LoginForm() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            
+
             <div className="space-y-2">
               <Label htmlFor="email" className="text-slate-300">Email</Label>
               <Input
@@ -116,6 +145,45 @@ function LoginForm() {
           </div>
         </CardContent>
       </Card>
+
+      {/* ==========================================
+          VERIFY ACCOUNT MODAL (unverified users)
+         ========================================== */}
+      {showVerifyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <Card className="w-full max-w-md border-slate-800 bg-slate-900 shadow-2xl">
+            <CardHeader>
+              <CardTitle className="text-2xl text-white">Verify Your Account</CardTitle>
+              <CardDescription className="text-slate-400">
+                Recent security updates require all users to verify their email.
+                To stay on the safe side, verify your account today.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="rounded-md border border-blue-900/50 bg-blue-950/40 p-3 text-sm text-blue-200">
+                We'll send a fresh 6-digit code to{' '}
+                <strong className="text-white">{pendingEmail}</strong>.
+              </div>
+
+              <Button
+                onClick={handleSendCode}
+                disabled={sendingCode}
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+              >
+                {sendingCode ? 'Sending code...' : 'Send Code & Verify'}
+              </Button>
+
+              <button
+                type="button"
+                onClick={() => setShowVerifyModal(false)}
+                className="w-full text-center text-sm text-slate-500 hover:text-slate-300"
+              >
+                Maybe later
+              </button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

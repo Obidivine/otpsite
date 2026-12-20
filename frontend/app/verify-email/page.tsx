@@ -8,29 +8,39 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 function VerifyContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const initialEmail = searchParams.get('email') || '';
+  const from = searchParams.get('from') || 'signup';
 
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [verified, setVerified] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setIsLoading(true);
 
     try {
-     await api.post('/api/v1/auth/verify-email', { email, code });
-	toast.success('Email verified successfully!');
-	setTimeout(() => router.push('/signup-success'), 1500);
+      await api.post('/api/v1/auth/verify-email', { email, code });
+      setVerified(true);
+      toast.success('Email successfully verified!');
+
+      setTimeout(() => {
+        if (from === 'login') {
+          router.push('/login');
+        } else {
+          router.push('/signup-success');
+        }
+      }, 2500);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to verify email.');
-    } finally {
       setIsLoading(false);
     }
   }
@@ -46,6 +56,27 @@ function VerifyContent() {
     } finally {
       setIsResending(false);
     }
+  }
+
+  // Full-screen success pop-up
+  if (verified) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+        <Card className="w-full max-w-md bg-slate-900 border-slate-800 shadow-2xl">
+          <CardContent className="p-8 text-center space-y-5">
+            <div className="mx-auto w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center">
+              <CheckCircle2 className="h-10 w-10 text-green-500" />
+            </div>
+            <h1 className="text-2xl font-bold text-white">Email Successfully Verified!</h1>
+            <p className="text-sm text-slate-400">
+              {from === 'login'
+                ? 'Redirecting you to login...'
+                : 'Redirecting you to your dashboard setup...'}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (
