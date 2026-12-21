@@ -6,6 +6,7 @@ import { Providers } from "./providers";
 import { Toaster } from "@/components/ui/sonner"; 
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 import { OneSignalInit } from '@/components/OneSignalInit';
+import { FloatingCommunity } from '@/components/FloatingCommunity';
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -58,6 +59,10 @@ export const viewport: Viewport = {
   themeColor: "#2563eb", // <--- ADDED THIS
 };
 
+
+  {/* FLOATING COMMUNITY BUTTON */}
+      <FloatingCommunity />
+	  
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
