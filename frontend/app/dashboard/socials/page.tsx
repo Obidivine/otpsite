@@ -161,7 +161,7 @@ function SocialsContent() {
                 <Play className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
               </p>
               <a 
-                href="https://t.me/otp360official/12"
+                href="https://t.me/otp360official/24"
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
