@@ -123,7 +123,7 @@ function SocialsContent() {
             </div>
             <div>
               <h3 className="font-semibold text-white">How to Login (2FA Guide)</h3>
-              <p className="text-xs text-slate-400">Don't know how to use the 2FA key? Click here.</p>
+              <p className="text-xs text-slate-400">how to login facebook 2FA key? Click here.</p>
             </div>
           </div>
           <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isGuideOpen ? 'rotate-180' : ''}`} />
@@ -166,7 +166,15 @@ function SocialsContent() {
                 rel="noopener noreferrer"
                 className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
               >
-                Click here to watch how to log in with 2FA
+                Click here to watch how to log in fACEBOOK with 2FA
+              </a><br>
+			  <a 
+                href="https://t.me/otp360official/29"
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+              >
+                How To Login Microsoft Textplus  with http://tempinboxer.com recovery
               </a>
             </div>
 
