@@ -18,6 +18,26 @@ import { Label } from '@/components/ui/label';
 import { TrendingUp, Calculator, MessageCircle, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+type BoostService = {
+  id: number;
+  platform: string;
+  service_name: string;
+  rate_per_1000_cents: number;
+  min_qty: number;
+  max_qty: number;
+};
+
+type BoostOrder = {
+  id: number;
+  platform: string;
+  service_name: string;
+  link: string;
+  quantity: number;
+  charge_cents: number;
+  status: string;
+  created_at: string;
+};
+
 export default function BoostPage() {
   const [tab, setTab] = useState<'new' | 'history'>('new');
   const [showSupportModal, setShowSupportModal] = useState(false);
@@ -35,7 +55,6 @@ export default function BoostPage() {
           </p>
         </div>
 
-        {/* TABS */}
         <div className="flex gap-2 border-b border-slate-800">
           <button
             onClick={() => setTab('new')}
@@ -61,7 +80,6 @@ export default function BoostPage() {
 
         {tab === 'new' ? <NewOrderTab /> : <MyOrdersTab />}
 
-        {/* SUPPORT MODAL TRIGGER */}
         <div className="text-center pt-4">
           <button
             onClick={() => setShowSupportModal(true)}
@@ -80,22 +98,19 @@ export default function BoostPage() {
   );
 }
 
-// ==========================================
-// NEW ORDER TAB
-// ==========================================
 function NewOrderTab() {
   const { data: servicesData, isLoading: servicesLoading } = useBoostServices();
   const { data: balanceData } = useBalance();
   const createOrder = useCreateBoostOrder();
 
-  const services = servicesData?.services ?? [];
-  const balanceCents = parseInt(
-    String(balanceData?.balance_cents ?? balanceData?.balanceCents ?? 0),
-    10
-  );
+  const services: BoostService[] = servicesData?.services ?? [];
 
-  const platforms = useMemo(
-    () => Array.from(new Set(services.map((s: any) => s.platform))),
+  const rawBalance =
+    (balanceData as any)?.balanceCents ?? (balanceData as any)?.balance_cents ?? 0;
+  const balanceCents = parseInt(String(rawBalance), 10);
+
+  const platforms: string[] = useMemo(
+    () => Array.from(new Set<string>(services.map((s) => s.platform))),
     [services]
   );
 
@@ -105,23 +120,26 @@ function NewOrderTab() {
   const [quantity, setQuantity] = useState('');
 
   const platformServices = useMemo(
-    () => services.filter((s: any) => s.platform === platform),
+    () => services.filter((s) => s.platform === platform),
     [services, platform]
   );
 
-  // Reset service if platform changes
   useEffect(() => {
     setServiceId('');
   }, [platform]);
 
   const selectedService = useMemo(
-    () => services.find((s: any) => s.id === serviceId) || null,
+    () => services.find((s) => s.id === serviceId) || null,
     [services, serviceId]
   );
 
   const qty = parseInt(quantity, 10);
-  const validQty =
-    selectedService && !isNaN(qty) && qty >= selectedService.min_qty && qty <= selectedService.max_qty;
+  const validQty = Boolean(
+    selectedService &&
+      !isNaN(qty) &&
+      qty >= selectedService.min_qty &&
+      qty <= selectedService.max_qty
+  );
 
   const chargeCents =
     selectedService && validQty
@@ -162,7 +180,6 @@ function NewOrderTab() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      {/* FORM */}
       <Card className="bg-slate-900 border-slate-800 shadow-none lg:col-span-2">
         <CardHeader>
           <CardTitle className="text-white">Place a Boost Order</CardTitle>
@@ -172,7 +189,6 @@ function NewOrderTab() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Platform dropdown */}
             <div>
               <Label className="text-slate-300">Choose Platform</Label>
               <select
@@ -189,17 +205,20 @@ function NewOrderTab() {
               </select>
             </div>
 
-            {/* Service dropdown */}
             <div>
               <Label className="text-slate-300">Service</Label>
               <select
                 value={serviceId}
-                onChange={(e) => setServiceId(e.target.value ? parseInt(e.target.value, 10) : '')}
+                onChange={(e) =>
+                  setServiceId(e.target.value ? parseInt(e.target.value, 10) : '')
+                }
                 disabled={!platform}
                 className="mt-1 w-full bg-slate-950 border border-slate-700 text-white rounded-md p-2.5 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-50"
               >
-                <option value="">{platform ? 'Select a service...' : 'Choose platform first'}</option>
-                {platformServices.map((s: any) => (
+                <option value="">
+                  {platform ? 'Select a service...' : 'Choose platform first'}
+                </option>
+                {platformServices.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.service_name} — ₦{(s.rate_per_1000_cents / 100).toLocaleString()}/1K
                   </option>
@@ -213,7 +232,6 @@ function NewOrderTab() {
               )}
             </div>
 
-            {/* Link input */}
             <div>
               <Label className="text-slate-300">Target Link</Label>
               <Input
@@ -231,7 +249,6 @@ function NewOrderTab() {
               )}
             </div>
 
-            {/* Quantity input */}
             <div>
               <Label className="text-slate-300">Quantity</Label>
               <Input
@@ -239,7 +256,11 @@ function NewOrderTab() {
                 required
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                placeholder={selectedService ? `Between ${selectedService.min_qty} and ${selectedService.max_qty}` : 'Select a service first'}
+                placeholder={
+                  selectedService
+                    ? `Between ${selectedService.min_qty} and ${selectedService.max_qty}`
+                    : 'Select a service first'
+                }
                 className="bg-slate-950 border-slate-700 text-white mt-1"
               />
               {quantity && selectedService && !validQty && (
@@ -268,7 +289,6 @@ function NewOrderTab() {
         </CardContent>
       </Card>
 
-      {/* LIVE CALCULATION BOARD */}
       <Card className="bg-slate-900 border-slate-800 shadow-none h-fit">
         <CardHeader>
           <CardTitle className="text-white flex items-center gap-2 text-base">
@@ -277,10 +297,21 @@ function NewOrderTab() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
-          <SummaryRow label="Service" value={selectedService ? `${selectedService.platform} — ${selectedService.service_name}` : '—'} />
+          <SummaryRow
+            label="Service"
+            value={
+              selectedService
+                ? `${selectedService.platform} — ${selectedService.service_name}`
+                : '—'
+            }
+          />
           <SummaryRow
             label="Rate / 1K"
-            value={selectedService ? `₦${(selectedService.rate_per_1000_cents / 100).toLocaleString()}` : '—'}
+            value={
+              selectedService
+                ? `₦${(selectedService.rate_per_1000_cents / 100).toLocaleString()}`
+                : '—'
+            }
           />
           <SummaryRow label="Quantity" value={validQty ? qty.toLocaleString() : '—'} />
 
@@ -303,7 +334,10 @@ function NewOrderTab() {
           {chargeCents > 0 && !canAfford && (
             <div className="bg-red-950/50 border border-red-900 rounded-md p-3 text-xs text-red-300">
               Insufficient balance.{' '}
-              <Link href="/dashboard/wallet" className="text-blue-400 hover:underline font-semibold">
+              <Link
+                href="/dashboard/wallet"
+                className="text-blue-400 hover:underline font-semibold"
+              >
                 Top up now →
               </Link>
             </div>
@@ -339,12 +373,9 @@ function SummaryRow({
   );
 }
 
-// ==========================================
-// MY ORDERS TAB
-// ==========================================
 function MyOrdersTab() {
   const { data, isLoading } = useBoostOrders();
-  const orders = data?.orders ?? [];
+  const orders: BoostOrder[] = data?.orders ?? [];
 
   if (isLoading) {
     return (
@@ -367,7 +398,7 @@ function MyOrdersTab() {
 
   return (
     <div className="space-y-3">
-      {orders.map((o: any) => (
+      {orders.map((o) => (
         <Card key={o.id} className="bg-slate-900 border-slate-800 shadow-none">
           <CardContent className="p-5">
             <div className="flex items-start justify-between gap-3 mb-2">
@@ -385,12 +416,12 @@ function MyOrdersTab() {
             <div className="grid grid-cols-2 gap-2 text-xs text-slate-400 mt-3">
               <div>
                 <span className="block text-slate-500">Quantity</span>
-                <span className="text-white">{parseInt(o.quantity, 10).toLocaleString()}</span>
+                <span className="text-white">{o.quantity.toLocaleString()}</span>
               </div>
               <div>
                 <span className="block text-slate-500">Amount</span>
                 <span className="text-white">
-                  ₦{(parseInt(o.charge_cents, 10) / 100).toLocaleString()}
+                  ₦{(o.charge_cents / 100).toLocaleString()}
                 </span>
               </div>
               <div className="col-span-2">
@@ -420,15 +451,16 @@ function StatusBadge({ status }: { status: string }) {
     REFUNDED: 'bg-blue-950/60 text-blue-400 border-blue-900',
   };
   return (
-    <span className={`text-xs font-semibold px-2 py-1 rounded border ${styles[status] || styles.CANCELED}`}>
+    <span
+      className={`text-xs font-semibold px-2 py-1 rounded border ${
+        styles[status] || styles.CANCELED
+      }`}
+    >
       {status}
     </span>
   );
 }
 
-// ==========================================
-// SUPPORT REQUEST MODAL (same as old form)
-// ==========================================
 function SupportRequestModal({ onClose }: { onClose: () => void }) {
   const [platform, setPlatform] = useState('');
   const [details, setDetails] = useState('');
