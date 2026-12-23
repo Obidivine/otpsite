@@ -4,6 +4,11 @@ const router = express.Router();
 const db = require('../config/db');
 const authenticateToken = require('../middleware/auth.middleware');
 const { sendAdminAlert } = require('../services/telegram.service');
+const { Resend } = require('resend');
+
+// Resend client for order confirmation emails
+const resend = new Resend(process.env.RESEND_API_KEY);
+const EMAIL_FROM = process.env.EMAIL_FROM || 'OTP360 Support <onboarding@resend.dev>';
 
 // GET /api/v1/products
 router.get('/', authenticateToken, async (req, res) => {
@@ -45,13 +50,15 @@ router.post('/buy', authenticateToken, async (req, res) => {
     // FIX 1: pg returns BIGINT as string — force both sides to numbers
     const priceCents = parseInt(product.price_cents, 10);
 
+    // Also fetch the user's email so we can send the confirmation email
     const userRes = await client.query(
-      'SELECT balance_cents FROM public.users WHERE id = $1 FOR UPDATE',
+      'SELECT balance_cents, email FROM public.users WHERE id = $1 FOR UPDATE',
       [userId]
     );
     if (userRes.rows.length === 0) throw new Error('User account not found.');
 
     const balanceCents = parseInt(userRes.rows[0].balance_cents, 10);
+    const userEmail = userRes.rows[0].email;
 
     if (balanceCents < priceCents) {
       await client.query('ROLLBACK');
@@ -89,6 +96,51 @@ router.post('/buy', authenticateToken, async (req, res) => {
     sendAdminAlert(
       `🛒 <b>NEW PRODUCT ORDER!</b>\n\nItem: ${product.name}\nAmount: ₦${(priceCents / 100).toLocaleString()}\nEmail: ${deliveryEmail}\nWhatsApp: ${deliveryWhatsapp || 'None'}\n\nPlease deliver manually.`
     );
+
+    const amountNgn = (priceCents / 100).toLocaleString();
+
+    // Fire-and-forget order confirmation email to the buyer
+    resend.emails
+      .send({
+        from: EMAIL_FROM,
+        to: userEmail,
+        subject: 'Your order has been received',
+        html: `
+          <div style="font-family: Arial, sans-serif; background:#0f172a; color:#e2e8f0; padding:32px; border-radius:12px;">
+            <h2 style="color:#3b82f6; margin-top:0;">Your order has been received</h2>
+            <p>Your order has been received and shall be delivered to you in <strong>5–15 mins</strong>.</p>
+
+            <table style="width:100%; border-collapse:collapse; margin:20px 0; background:#1e293b; border-radius:8px;">
+              <tr>
+                <td style="padding:12px 16px; color:#94a3b8; width:150px;">Item</td>
+                <td style="padding:12px 16px; color:#ffffff; font-weight:bold;">${product.name}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 16px; color:#94a3b8;">Amount</td>
+                <td style="padding:12px 16px; color:#22c55e; font-weight:bold;">₦${amountNgn}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 16px; color:#94a3b8;">Delivery to</td>
+                <td style="padding:12px 16px; color:#ffffff;">Email: ${deliveryEmail}</td>
+              </tr>
+              <tr>
+                <td style="padding:12px 16px; color:#94a3b8;">WhatsApp contact</td>
+                <td style="padding:12px 16px; color:#ffffff;">${deliveryWhatsapp || 'Not provided'}</td>
+              </tr>
+            </table>
+
+            <p style="font-size:13px; color:#94a3b8;">
+              If you have any issues, reach out on WhatsApp:
+              <a href="https://wa.me/2347040763069" style="color:#3b82f6;">+234 704 076 3069</a>
+            </p>
+            <p style="font-size:12px; color:#64748b; margin-top:24px;">— OTP360 Support</p>
+          </div>
+        `,
+        text: `Your order has been received and shall be delivered to you in 5-15 mins.\n\nItem: ${product.name}\nAmount: ₦${amountNgn}\nDelivery to:\nEmail: ${deliveryEmail}\nWhatsApp contact: ${deliveryWhatsapp || 'Not provided'}`,
+      })
+      .catch((emailErr) => {
+        console.error('[ORDER RECEIVED EMAIL ERROR]:', emailErr.message);
+      });
 
     return res.status(200).json({
       success: true,

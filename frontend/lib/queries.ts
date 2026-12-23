@@ -300,3 +300,41 @@ export function useRentalProducts() {
     },
   });
 }
+
+
+export function useBoostServices() {
+  return useQuery({
+    queryKey: ['boost_services'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/boost/services');
+      return data;
+    },
+    staleTime: 60000,
+  });
+}
+
+export function useBoostOrders() {
+  return useQuery({
+    queryKey: ['boost_orders'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/boost/orders');
+      return data;
+    },
+    refetchInterval: 15000,
+  });
+}
+
+export function useCreateBoostOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { serviceId: number; link: string; quantity: number }) => {
+      const { data } = await api.post('/api/v1/boost/orders', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['boost_orders'] });
+    },
+  });
+}

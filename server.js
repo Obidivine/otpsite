@@ -14,6 +14,7 @@ const productRoutes = require('./src/routes/product.routes');
 const socialRoutes = require('./src/routes/social.routes');
 const notificationRoutes = require('./src/routes/notification.routes');
 const rentalRoutes = require('./src/routes/rental.routes');
+const boostRoutes = require('./src/routes/boost.routes');
 
 const app = express();
 app.set('trust proxy', 1); // Trust Railway's proxy for rate limiting
@@ -54,6 +55,7 @@ app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/social-logs', socialRoutes);
 app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/rentals', rentalRoutes);
+app.use('/api/v1/boost', boostRoutes);
 
 // Healthcheck (public)
 app.get('/health', (req, res) => {
