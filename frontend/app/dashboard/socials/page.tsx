@@ -170,21 +170,6 @@ function SocialsContent() {
               </a>
             </div>
 			
-			{/* YOUTUBE VIDEO PLACEHOLDER */}
-            <div className="pt-4 border-t border-slate-800 mt-4">
-              <p className="font-medium text-white mb-2 flex items-center gap-2">
-                <Play className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
-              </p>
-              <a 
-                href="https://t.me/otp360official/29"
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
-              >
-               How To Login Microsoft Textplus  with http://tempinboxer.com recovery
-              </a>
-
-          </div>
         )}
       </div>
 
