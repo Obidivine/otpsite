@@ -66,13 +66,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-     <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen flex flex-col bg-slate-950 text-slate-50 text-base antialiased`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} min-h-screen flex flex-col bg-slate-950 text-slate-50 text-base antialiased`}>
         <Providers>
-		<ServiceWorkerRegister /> 
-			<OneSignalInit /> 
+          <ServiceWorkerRegister />
+          <OneSignalInit />
           {children}
         </Providers>
-       <Toaster position="top-center" theme="light" />
+        <FloatingCommunity />
+        <Toaster position="top-center" theme="light" />
       </body>
     </html>
   );
