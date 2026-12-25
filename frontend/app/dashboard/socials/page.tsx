@@ -129,7 +129,7 @@ function SocialsContent() {
           <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isGuideOpen ? 'rotate-180' : ''}`} />
         </button>
 
-        {isGuideOpen && (
+                {isGuideOpen && (
           <div className="px-4 pb-6 pt-2 border-t border-slate-800 text-sm text-slate-300 space-y-4">
             
             <div className="bg-blue-950/30 border border-blue-900/50 rounded-lg p-4 mb-4">
@@ -160,16 +160,17 @@ function SocialsContent() {
               <p className="font-medium text-white mb-2 flex items-center gap-2">
                 <Play className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
               </p>
-              <a 
+              <a
                 href="https://t.me/otp360official/24"
-                target="_blank" 
+                target="_blank"
                 rel="noopener noreferrer"
                 className="block bg-slate-950 border border-slate-700 rounded-lg p-3 text-center text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
               >
                 Click here to watch how to log in fACEBOOK with 2FA
               </a>
             </div>
-			
+
+          </div>
         )}
       </div>
 
