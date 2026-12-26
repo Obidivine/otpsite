@@ -40,7 +40,7 @@ export default function HelpPage() {
     {
       icon: Phone,
       title: 'OTP Numbers',
-      text: 'Rent a foreign number → set your VPN to that country → open the app → receive code in 15 mins. Auto-refund if no code arrives.',
+      text: 'Rent a foreign number → set your VPN to that country → select number for country/service (usa whatsapp, tikok, signal...etc) → receive code instantly . Auto-refund if no code arrives.',
       color: 'text-blue-400',
       bg: 'bg-blue-950/50',
     },
@@ -61,7 +61,7 @@ export default function HelpPage() {
     {
       icon: Users,
       title: 'Social Logs',
-      text: 'Buy an aged account → turn on VPN matching the account country FIRST → log in with 2FA key via 2fa.live → change password + 2FA immediately.',
+      text: 'Buy an aged account → turn on VPN matching the account country FIRST → log in with 2FAkey, outlook...etc → change password + login credentials later.',
       color: 'text-purple-400',
       bg: 'bg-purple-950/50',
     },
