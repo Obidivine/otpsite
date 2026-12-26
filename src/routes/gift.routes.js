@@ -1,6 +1,8 @@
 // src/routes/gift.routes.js
 const express = require('express');
 const router = express.Router();
+const multer = require('multer');
+const { createClient } = require('@supabase/supabase-js');
 const db = require('../config/db');
 const authenticateToken = require('../middleware/auth.middleware');
 const { sendAdminAlert } = require('../services/telegram.service');
@@ -9,13 +11,74 @@ const { Resend } = require('resend');
 const resend = new Resend(process.env.RESEND_API_KEY);
 const EMAIL_FROM = process.env.EMAIL_FROM || 'OTP360 Support <onboarding@resend.dev>';
 
+// Supabase client for storage uploads (Service Role — bypasses RLS)
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+// Multer memory storage — 10 MB limit, images only
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/jpg'].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPEG or PNG images are allowed.'));
+    }
+  },
+});
+
+const NON_US_SURCHARGE_CENTS = 1500000; // ₦15,000 in kobo/cents
+
+// ==========================================
+// POST /api/v1/gifts/upload — upload custom image
+// ==========================================
+router.post('/upload', authenticateToken, upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No image uploaded.' });
+    }
+
+    const ext = req.file.originalname.split('.').pop() || 'jpg';
+    const fileName = `gift_${req.user.id}_${Date.now()}.${ext}`;
+
+    const { data, error } = await supabase.storage
+      .from('gift-uploads')
+      .upload(fileName, req.file.buffer, {
+        contentType: req.file.mimetype,
+        upsert: false,
+      });
+
+    if (error) {
+      console.error('[GIFT UPLOAD ERROR]:', error.message);
+      return res.status(500).json({ error: 'Failed to upload image.' });
+    }
+
+    const { data: publicUrlData } = supabase.storage
+      .from('gift-uploads')
+      .getPublicUrl(data.path);
+
+    return res.status(200).json({
+      success: true,
+      url: publicUrlData.publicUrl,
+    });
+  } catch (err) {
+    console.error('[GIFT UPLOAD EXCEPTION]:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // ==========================================
 // GET /api/v1/gifts — catalog
 // ==========================================
 router.get('/', authenticateToken, async (req, res) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, name, description, image_url, price_cents, stock_count
+      `SELECT id, name, description, image_url, price_cents, stock_count,
+              tier, allows_letter, requires_upload, requires_description,
+              custom_only_qty_one, non_us_surcharge_cents, tracking_delay_days
        FROM public.gift_products
        WHERE is_available = TRUE
        ORDER BY price_cents ASC`
@@ -25,6 +88,8 @@ router.get('/', authenticateToken, async (req, res) => {
       ...g,
       price_cents: parseInt(g.price_cents, 10),
       stock_count: parseInt(g.stock_count, 10),
+      non_us_surcharge_cents: parseInt(g.non_us_surcharge_cents, 10),
+      tracking_delay_days: parseInt(g.tracking_delay_days, 10),
     }));
 
     return res.status(200).json({ success: true, gifts });
@@ -35,7 +100,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // ==========================================
-// GET /api/v1/gifts/zones
+// GET /api/v1/gifts/zones — kept for legacy/address dropdown
 // ==========================================
 router.get('/zones', authenticateToken, async (req, res) => {
   try {
@@ -71,24 +136,32 @@ router.post('/orders', authenticateToken, async (req, res) => {
     recipientName, recipientPhone,
     addressLine1, addressLine2,
     city, stateCode, postalCode, country,
-    deliveryNote,
+    customImageUrl, customDescription, letterText,
   } = req.body;
 
   const userId = req.user.id;
-  const qty = parseInt(quantity, 10) || 1;
+  let qty = parseInt(quantity, 10) || 1;
 
-  if (!giftId || !addressLine1 || !city || !stateCode || !postalCode || !country || !recipientPhone) {
+  if (!giftId || !addressLine1 || !city || !stateCode || !postalCode || !country) {
     return res.status(400).json({ error: 'Missing required delivery fields.' });
   }
   if (qty < 1 || qty > 5) {
     return res.status(400).json({ error: 'Quantity must be between 1 and 5.' });
   }
 
+  // Word count validation for letter
+  if (letterText) {
+    const words = letterText.trim().split(/\s+/).filter(Boolean);
+    if (words.length > 100) {
+      return res.status(400).json({ error: 'Letter must be 100 words or less.' });
+    }
+  }
+
   const client = await db.pool.connect();
   try {
     await client.query('BEGIN');
 
-    // 1. Gift row + stock check (row locked)
+    // 1. Gift row + stock check
     const giftRes = await client.query(
       'SELECT * FROM public.gift_products WHERE id = $1 AND is_available = TRUE FOR UPDATE',
       [giftId]
@@ -99,24 +172,31 @@ router.post('/orders', authenticateToken, async (req, res) => {
     const stockCount = parseInt(gift.stock_count, 10);
     if (stockCount <= 0) throw new Error('Gift is out of stock.');
 
-    // 2. Zone lookup (server-side fee — never trust client)
-    const zoneRes = await client.query(
-      `SELECT l.zone_code, z.base_fee_cents, z.min_days, z.max_days
-       FROM public.delivery_zone_locations l
-       JOIN public.delivery_zones z ON z.code = l.zone_code
-       WHERE l.state_code = $1 AND l.is_active = TRUE AND z.is_active = TRUE`,
-      [stateCode]
-    );
-    if (zoneRes.rows.length === 0) throw new Error('We do not deliver to that state/province yet.');
-    const zone = zoneRes.rows[0];
-    const zoneFee = parseInt(zone.base_fee_cents, 10);
-    const minDays = parseInt(zone.min_days, 10);
-    const maxDays = parseInt(zone.max_days, 10);
+    // Custom-only qty lock
+    if (gift.custom_only_qty_one && qty > 1) {
+      qty = 1;
+    }
 
-    // 3. Total
-    const totalCents = giftPrice * qty + zoneFee;
+    // Tier validations
+    if (gift.requires_upload && !customImageUrl) {
+      throw new Error('This gift requires an image upload.');
+    }
+    if (gift.requires_description && !customDescription && !customImageUrl) {
+      throw new Error('Please provide a description or upload an image.');
+    }
+    if (letterText && !gift.allows_letter) {
+      throw new Error('This delivery tier does not support a letter.');
+    }
 
-    // 4. Wallet check + deduct
+    // Surcharge: non-US country + 2_3_days tier
+    let surcharge = 0;
+    if (gift.tier === '2_3_days' && country.toUpperCase() !== 'US') {
+      surcharge = parseInt(gift.non_us_surcharge_cents, 10) || NON_US_SURCHARGE_CENTS;
+    }
+
+    const totalCents = giftPrice * qty + surcharge;
+
+    // 2. Wallet check + deduct
     const userRes = await client.query(
       'SELECT balance_cents, email FROM public.users WHERE id = $1 FOR UPDATE',
       [userId]
@@ -141,7 +221,7 @@ router.post('/orders', authenticateToken, async (req, res) => {
       [totalCents, userId]
     );
 
-    // 5. Generate per-year reference (GFT-YYYY-000001)
+    // 3. Generate per-year reference
     const year = new Date().getFullYear();
     const seqRes = await client.query(
       `INSERT INTO public.gift_reference_seq (year, last_seq)
@@ -153,26 +233,29 @@ router.post('/orders', authenticateToken, async (req, res) => {
     const seq = seqRes.rows[0].last_seq;
     const reference = `GFT-${year}-${String(seq).padStart(6, '0')}`;
 
-    // 6. Insert order
+    // 4. Insert order
     const orderRes = await client.query(
       `INSERT INTO public.gift_orders
        (reference, user_id, gift_id, gift_name, gift_image_url, gift_price_cents,
         delivery_zone_code, delivery_fee_cents, total_cents, quantity,
         recipient_name, recipient_phone, address_line1, address_line2,
-        city, state_code, postal_code, country, delivery_note, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'PENDING')
+        city, state_code, postal_code, country, delivery_note, status,
+        tier, surcharge_cents, custom_image_url, custom_description, letter_text)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'PENDING',$20,$21,$22,$23,$24)
        RETURNING id`,
       [
         reference, userId, giftId, gift.name, gift.image_url, giftPrice,
-        zone.zone_code, zoneFee, totalCents, qty,
-        recipientName || null, recipientPhone,
+        'FLAT', surcharge, totalCents, qty,
+        recipientName || null, recipientPhone || null,
         addressLine1, addressLine2 || null,
         city, stateCode, postalCode, country,
-        deliveryNote || null,
+        null,
+        gift.tier, surcharge, customImageUrl || null,
+        customDescription || null, letterText || null,
       ]
     );
 
-    // 7. Transaction row
+    // 5. Transaction row
     const txRef = `gift_${orderRes.rows[0].id}_${userId}_${Date.now()}`;
     await client.query(
       `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
@@ -185,10 +268,15 @@ router.post('/orders', authenticateToken, async (req, res) => {
     // ---- After commit: Telegram + Email ----
     const totalNgn = (totalCents / 100).toLocaleString();
     const giftNgn = (giftPrice / 100).toLocaleString();
-    const feeNgn = (zoneFee / 100).toLocaleString();
+    const surchargeNgn = (surcharge / 100).toLocaleString();
+
+    const tierLabel =
+      gift.tier === 'same_day' ? 'Same Day' :
+      gift.tier === '2_3_days' ? '2–3 Days' :
+      'Worldwide (8–10 Days)';
 
     sendAdminAlert(
-      `🎁 <b>NEW GIFT ORDER</b>\n\nRef: <b>${reference}</b>\nGift: ${gift.name} × ${qty}\nGift: ₦${giftNgn} | Fee: ₦${feeNgn} | Total: ₦${totalNgn}\n\nRecipient: ${recipientName || '—'} (${recipientPhone})\nAddress: ${addressLine1}${addressLine2 ? ', ' + addressLine2 : ''}, ${city}, ${stateCode} ${postalCode}, ${country}\nNote: ${deliveryNote || 'None'}\nUser: ${userEmail}\n\nBuy from vendor, then update DB with SQL to flip status.`
+      `🎁 <b>NEW GIFT ORDER</b>\n\nRef: <b>${reference}</b>\nTier: ${tierLabel}\nGift: ${gift.name} × ${qty}\nGift: ₦${giftNgn}${surcharge > 0 ? ` + Surcharge: ₦${surchargeNgn}` : ''} | Total: ₦${totalNgn}\n\nRecipient: ${recipientName || '—'} (${recipientPhone || 'No phone'})\nAddress: ${addressLine1}${addressLine2 ? ', ' + addressLine2 : ''}, ${city}, ${stateCode} ${postalCode}, ${country}\nUser: ${userEmail}\n${customImageUrl ? `📷 Image: ${customImageUrl}\n` : ''}${customDescription ? `📝 Custom: ${customDescription}\n` : ''}${letterText ? `💌 Letter: ${letterText}\n` : ''}\nProcess delivery & update DB when shipped.`
     );
 
     resend.emails
@@ -203,12 +291,12 @@ router.post('/orders', authenticateToken, async (req, res) => {
 
             <table style="width:100%;border-collapse:collapse;margin:20px 0;background:#1e293b;border-radius:8px;">
               <tr><td style="padding:12px 16px;color:#94a3b8;width:160px;">Reference</td><td style="padding:12px 16px;color:#ffffff;font-weight:bold;">${reference}</td></tr>
+              <tr><td style="padding:12px 16px;color:#94a3b8;">Tier</td><td style="padding:12px 16px;color:#ffffff;">${tierLabel}</td></tr>
               <tr><td style="padding:12px 16px;color:#94a3b8;">Gift</td><td style="padding:12px 16px;color:#ffffff;">${gift.name} × ${qty}</td></tr>
               <tr><td style="padding:12px 16px;color:#94a3b8;">Gift cost</td><td style="padding:12px 16px;color:#ffffff;">₦${giftNgn}</td></tr>
-              <tr><td style="padding:12px 16px;color:#94a3b8;">Delivery fee (${zone.zone_code})</td><td style="padding:12px 16px;color:#ffffff;">₦${feeNgn}</td></tr>
+              ${surcharge > 0 ? `<tr><td style="padding:12px 16px;color:#94a3b8;">Non-US surcharge</td><td style="padding:12px 16px;color:#ffffff;">₦${surchargeNgn}</td></tr>` : ''}
               <tr><td style="padding:12px 16px;color:#94a3b8;">Total</td><td style="padding:12px 16px;color:#22c55e;font-weight:bold;">₦${totalNgn}</td></tr>
-              <tr><td style="padding:12px 16px;color:#94a3b8;">Deliver to</td><td style="padding:12px 16px;color:#ffffff;">${recipientName || '—'} · ${recipientPhone}<br>${addressLine1}${addressLine2 ? ', ' + addressLine2 : ''}, ${city}, ${stateCode} ${postalCode}, ${country}</td></tr>
-              <tr><td style="padding:12px 16px;color:#94a3b8;">Est. delivery</td><td style="padding:12px 16px;color:#ffffff;">${minDays}–${maxDays} business days</td></tr>
+              <tr><td style="padding:12px 16px;color:#94a3b8;">Deliver to</td><td style="padding:12px 16px;color:#ffffff;">${recipientName || '—'} · ${recipientPhone || 'No phone'}<br>${addressLine1}${addressLine2 ? ', ' + addressLine2 : ''}, ${city}, ${stateCode} ${postalCode}, ${country}</td></tr>
             </table>
 
             <p style="font-size:13px;color:#94a3b8;">Track your order from your dashboard: <a href="https://www.otp360.store/dashboard/gifts" style="color:#3b82f6;">View My Gifts</a></p>
@@ -243,7 +331,7 @@ router.get('/orders', authenticateToken, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT id, reference, gift_name, gift_image_url, quantity, total_cents, status,
-              city, state_code, country, created_at
+              city, state_code, country, created_at, tier
        FROM public.gift_orders
        WHERE user_id = $1
        ORDER BY created_at DESC`,
@@ -273,7 +361,8 @@ router.get('/orders/:reference', authenticateToken, async (req, res) => {
   try {
     const { rows } = await db.query(
       `SELECT id, reference, gift_name, gift_image_url, quantity,
-              delivery_fee_cents, total_cents, status,
+              delivery_fee_cents, total_cents, status, tier, surcharge_cents,
+              custom_image_url, custom_description, letter_text,
               recipient_name, recipient_phone, address_line1, address_line2,
               city, state_code, postal_code, country,
               created_at, activated_at, delivered_at
@@ -293,6 +382,7 @@ router.get('/orders/:reference', authenticateToken, async (req, res) => {
         quantity: parseInt(o.quantity, 10),
         delivery_fee_cents: parseInt(o.delivery_fee_cents, 10),
         total_cents: parseInt(o.total_cents, 10),
+        surcharge_cents: parseInt(o.surcharge_cents, 10),
       },
     });
   } catch (err) {
