@@ -338,3 +338,64 @@ export function useCreateBoostOrder() {
     },
   });
 }
+
+
+export function useGiftCatalog() {
+  return useQuery({
+    queryKey: ['gift_catalog'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/gifts');
+      return data;
+    },
+    staleTime: 60000,
+  });
+}
+
+export function useGiftZones() {
+  return useQuery({
+    queryKey: ['gift_zones'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/gifts/zones');
+      return data;
+    },
+    staleTime: 600000,
+  });
+}
+
+export function useGiftOrders() {
+  return useQuery({
+    queryKey: ['gift_orders'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/gifts/orders');
+      return data;
+    },
+    refetchInterval: 15000,
+  });
+}
+
+export function useGiftOrderDetail(reference: string) {
+  return useQuery({
+    queryKey: ['gift_order', reference],
+    queryFn: async () => {
+      const { data } = await api.get(`/api/v1/gifts/orders/${encodeURIComponent(reference)}`);
+      return data;
+    },
+    enabled: !!reference,
+    refetchInterval: 15000,
+  });
+}
+
+export function useCreateGiftOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: any) => {
+      const { data } = await api.post('/api/v1/gifts/orders', payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['gift_orders'] });
+    },
+  });
+}

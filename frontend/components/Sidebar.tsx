@@ -4,20 +4,21 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/store';
-import { 
-  Phone, 
-  Wallet, 
-  History, 
-  User, 
-  Info, 
-  MessageCircle, 
+import {
+  Phone,
+  Wallet,
+  History,
+  User,
+  Info,
+  MessageCircle,
   LogOut,
   PlusCircle,
   Gift,
   Shield,
-  Users,      // <-- Add this
+  Users,
   TrendingUp,
-  Calendar
+  Calendar,
+  Sparkles,
 } from 'lucide-react';
 
 export function Sidebar({ onClose }: { onClose?: () => void }) {
@@ -33,16 +34,17 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
 
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U';
 
-   const navItems = [
+  const navItems = [
     { name: 'Dashboard', href: '/dashboard', icon: User },
     { name: 'OTP Numbers', href: '/dashboard/rent', icon: Phone },
-    { name: 'Long-Term Rentals', href: '/dashboard/rentals', icon: Calendar }, // <-- MOVED UP
+    { name: 'Long-Term Rentals', href: '/dashboard/rentals', icon: Calendar },
     { name: 'VPN Accounts', href: '/dashboard/vpn', icon: Shield },
     { name: 'Social Accounts', href: '/dashboard/socials', icon: Users },
     { name: 'Boosting', href: '/dashboard/boost', icon: TrendingUp },
+    { name: 'Gifts & Delivery', href: '/dashboard/gifts', icon: Gift },
     { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
     { name: 'Session History', href: '/dashboard/history', icon: History },
-    { name: 'Refer & Earn', href: '/dashboard/refer', icon: Gift },
+    { name: 'Refer & Earn', href: '/dashboard/refer', icon: Sparkles },
   ];
 
   const bottomItems = [
@@ -74,8 +76,8 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
               href={item.href}
               onClick={onClose}
               className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                isActive 
-                  ? 'bg-slate-800 text-white' 
+                isActive
+                  ? 'bg-slate-800 text-white'
                   : 'text-slate-400 hover:bg-slate-800/50 hover:text-white'
               }`}
             >
@@ -94,7 +96,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
             <Link
               key={item.name}
               href={item.href}
-              target={item.external ? "_blank" : undefined}
+              target={item.external ? '_blank' : undefined}
               onClick={onClose}
               className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:bg-slate-800/50 hover:text-white transition-colors"
             >

@@ -8,7 +8,7 @@ import { BalanceCard } from '@/components/BalanceCard';
 import { useUserSessions, useTransactions, useRentals } from '@/lib/queries';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Phone, Shield, Users, TrendingUp, Sparkles, Calendar } from 'lucide-react'; // <-- Added Calendar
+import { Phone, Shield, Users, TrendingUp, Sparkles, Calendar, Gift } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function DashboardPage() {
@@ -35,7 +35,7 @@ function DashboardContent() {
 
   const totalActive = activeSessions.length + rentals.length;
 
-    const products = [
+  const products = [
     {
       title: 'OTP Numbers',
       desc: 'Get foreign numbers for WhatsApp, Telegram, TikTok... with instant delivery.',
@@ -86,7 +86,18 @@ function DashboardContent() {
       border: 'border-amber-900/50',
       hover: 'hover:border-amber-500/50 hover:bg-amber-950/20',
     },
+    {
+      title: 'Gifts & Delivery',
+      desc: 'Send curated gifts to loved ones across the US & Canada with tracked delivery.',
+      icon: Gift,
+      href: '/dashboard/gifts',
+      color: 'text-pink-500',
+      bg: 'bg-pink-950/50',
+      border: 'border-pink-900/50',
+      hover: 'hover:border-pink-500/50 hover:bg-pink-950/20',
+    },
   ];
+
   return (
     <div className="space-y-8">
       {/* HEADER */}
