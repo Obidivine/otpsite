@@ -11,7 +11,6 @@ const authenticateAdmin = require('../middleware/adminAuth.middleware');
 // ==========================================
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
-
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password required.' });
   }
@@ -25,7 +24,6 @@ router.post('/login', async (req, res) => {
   }
 
   if (email.toLowerCase().trim() !== ADMIN_EMAIL.toLowerCase().trim()) {
-    // Small delay to discourage timing-based guessing
     await new Promise((r) => setTimeout(r, 300));
     return res.status(401).json({ error: 'Invalid credentials.' });
   }
@@ -42,14 +40,9 @@ router.post('/login', async (req, res) => {
     { expiresIn: '12h' }
   );
 
-  return res.status(200).json({
-    success: true,
-    token,
-    email: ADMIN_EMAIL,
-  });
+  return res.status(200).json({ success: true, token, email: ADMIN_EMAIL });
 });
 
-// All routes below require admin auth
 router.use(authenticateAdmin);
 
 // ==========================================
@@ -59,16 +52,13 @@ router.get('/stats/overview', async (req, res) => {
   try {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
-
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    // Revenue: purchases (negative amounts) today & 7d
     const todayRevRes = await db.query(
       `SELECT COALESCE(SUM(-amount_cents), 0) AS total
        FROM public.transactions
        WHERE type IN ('PURCHASE','BOOST_PURCHASE','GIFT_PURCHASE','HOLD')
-         AND amount_cents < 0
-         AND created_at >= $1`,
+         AND amount_cents < 0 AND created_at >= $1`,
       [todayStart]
     );
 
@@ -76,8 +66,7 @@ router.get('/stats/overview', async (req, res) => {
       `SELECT COALESCE(SUM(-amount_cents), 0) AS total
        FROM public.transactions
        WHERE type IN ('PURCHASE','BOOST_PURCHASE','GIFT_PURCHASE','HOLD')
-         AND amount_cents < 0
-         AND created_at >= $1`,
+         AND amount_cents < 0 AND created_at >= $1`,
       [sevenDaysAgo]
     );
 
@@ -87,6 +76,9 @@ router.get('/stats/overview', async (req, res) => {
     );
     const pendingBoostRes = await db.query(
       `SELECT COUNT(*) AS c FROM public.boost_orders WHERE status = 'PENDING'`
+    );
+    const activeSessionsRes = await db.query(
+      `SELECT COUNT(*) AS c FROM public.sessions WHERE status = 'ACTIVE' AND expires_at > NOW()`
     );
 
     const totalOrdersRes = await db.query(
@@ -104,6 +96,7 @@ router.get('/stats/overview', async (req, res) => {
         totalUsers: parseInt(usersRes.rows[0].c, 10),
         pendingGifts: parseInt(pendingGiftsRes.rows[0].c, 10),
         pendingBoost: parseInt(pendingBoostRes.rows[0].c, 10),
+        activeSessions: parseInt(activeSessionsRes.rows[0].c, 10),
         totalOrders: parseInt(totalOrdersRes.rows[0].c, 10),
       },
     });
@@ -115,8 +108,6 @@ router.get('/stats/overview', async (req, res) => {
 
 // ==========================================
 // GET /api/v1/admin/orders
-// Unified list across gift_orders, boost_orders, orders
-// Query: type=gift|boost|product, status=PENDING|...
 // ==========================================
 router.get('/orders', async (req, res) => {
   const { type, status, limit = 50 } = req.query;
@@ -125,46 +116,91 @@ router.get('/orders', async (req, res) => {
   try {
     const parts = [];
 
-    if (!type || type === 'gift') {
+    if (!type || type === 'all' || type === 'gift') {
       parts.push(`
-        SELECT 'gift' AS kind, id, reference, user_id, gift_name AS item_name,
-               total_cents AS amount_cents, status, created_at,
-               tier, custom_image_url, custom_description, letter_text,
-               recipient_name, recipient_phone, address_line1, address_line2,
-               city, state_code, postal_code, country,
-               NULL AS link
+        SELECT
+          CAST('gift' AS TEXT) AS kind,
+          id,
+          CAST(reference AS TEXT) AS reference,
+          user_id,
+          CAST(gift_name AS TEXT) AS item_name,
+          total_cents AS amount_cents,
+          CAST(status AS TEXT) AS status,
+          created_at,
+          CAST(tier AS TEXT) AS tier,
+          CAST(custom_image_url AS TEXT) AS custom_image_url,
+          CAST(custom_description AS TEXT) AS custom_description,
+          CAST(letter_text AS TEXT) AS letter_text,
+          CAST(recipient_name AS TEXT) AS recipient_name,
+          CAST(recipient_phone AS TEXT) AS recipient_phone,
+          CAST(address_line1 AS TEXT) AS address_line1,
+          CAST(address_line2 AS TEXT) AS address_line2,
+          CAST(city AS TEXT) AS city,
+          CAST(state_code AS TEXT) AS state_code,
+          CAST(postal_code AS TEXT) AS postal_code,
+          CAST(country AS TEXT) AS country,
+          CAST(NULL AS TEXT) AS link,
+          quantity
         FROM public.gift_orders
-        ${status ? 'WHERE status = $1' : ''}
+        ${status && status !== 'all' ? 'WHERE status = $1' : ''}
       `);
     }
 
-    if (!type || type === 'boost') {
+    if (!type || type === 'all' || type === 'boost') {
       parts.push(`
-        SELECT 'boost' AS kind, id, ('BOOST-' || id) AS reference, user_id,
-               (platform || ' ' || service_name) AS item_name,
-               charge_cents AS amount_cents, status, created_at,
-               NULL AS tier, NULL AS custom_image_url, NULL AS custom_description,
-               NULL AS letter_text,
-               NULL AS recipient_name, NULL AS recipient_phone,
-               link AS address_line1, NULL AS address_line2,
-               NULL AS city, NULL AS state_code, NULL AS postal_code, NULL AS country,
-               link
+        SELECT
+          CAST('boost' AS TEXT) AS kind,
+          id,
+          CAST('BOOST-' || id AS TEXT) AS reference,
+          user_id,
+          CAST(platform || ' ' || service_name AS TEXT) AS item_name,
+          charge_cents AS amount_cents,
+          CAST(status AS TEXT) AS status,
+          created_at,
+          CAST(NULL AS TEXT) AS tier,
+          CAST(NULL AS TEXT) AS custom_image_url,
+          CAST(NULL AS TEXT) AS custom_description,
+          CAST(NULL AS TEXT) AS letter_text,
+          CAST(NULL AS TEXT) AS recipient_name,
+          CAST(NULL AS TEXT) AS recipient_phone,
+          CAST(link AS TEXT) AS address_line1,
+          CAST(NULL AS TEXT) AS address_line2,
+          CAST(NULL AS TEXT) AS city,
+          CAST(NULL AS TEXT) AS state_code,
+          CAST(NULL AS TEXT) AS postal_code,
+          CAST(NULL AS TEXT) AS country,
+          CAST(link AS TEXT) AS link,
+          quantity
         FROM public.boost_orders
-        ${status ? 'WHERE status = $1' : ''}
+        ${status && status !== 'all' ? 'WHERE status = $1' : ''}
       `);
     }
 
-    if (!type || type === 'product') {
+    if (!type || type === 'all' || type === 'product') {
       parts.push(`
-        SELECT 'product' AS kind, o.id, ('ORD-' || o.id) AS reference,
-               o.user_id, p.name AS item_name,
-               p.price_cents AS amount_cents, 'PENDING' AS status, o.created_at,
-               NULL AS tier, NULL AS custom_image_url, NULL AS custom_description,
-               NULL AS letter_text,
-               NULL AS recipient_name, NULL AS recipient_phone,
-               o.delivery_email AS address_line1, NULL AS address_line2,
-               NULL AS city, NULL AS state_code, NULL AS postal_code, NULL AS country,
-               NULL AS link
+        SELECT
+          CAST('product' AS TEXT) AS kind,
+          o.id,
+          CAST('ORD-' || o.id AS TEXT) AS reference,
+          o.user_id,
+          CAST(p.name AS TEXT) AS item_name,
+          p.price_cents AS amount_cents,
+          CAST('PENDING' AS TEXT) AS status,
+          o.created_at,
+          CAST(NULL AS TEXT) AS tier,
+          CAST(NULL AS TEXT) AS custom_image_url,
+          CAST(NULL AS TEXT) AS custom_description,
+          CAST(NULL AS TEXT) AS letter_text,
+          CAST(NULL AS TEXT) AS recipient_name,
+          CAST(NULL AS TEXT) AS recipient_phone,
+          CAST(o.delivery_email AS TEXT) AS address_line1,
+          CAST(NULL AS TEXT) AS address_line2,
+          CAST(NULL AS TEXT) AS city,
+          CAST(NULL AS TEXT) AS state_code,
+          CAST(NULL AS TEXT) AS postal_code,
+          CAST(NULL AS TEXT) AS country,
+          CAST(NULL AS TEXT) AS link,
+          1 AS quantity
         FROM public.orders o
         JOIN public.products p ON p.id = o.item_id
       `);
@@ -176,11 +212,10 @@ router.get('/orders', async (req, res) => {
 
     const unionQuery = parts.join(' UNION ALL ');
     const orderBy = ` ORDER BY created_at DESC LIMIT ${lim}`;
-    const params = status ? [status] : [];
+    const params = status && status !== 'all' ? [status] : [];
 
     const { rows } = await db.query(unionQuery + orderBy, params);
 
-    // Hydrate user emails
     const userIds = Array.from(new Set(rows.map((r) => r.user_id).filter(Boolean)));
     let emailMap = {};
     if (userIds.length > 0) {
@@ -197,6 +232,7 @@ router.get('/orders', async (req, res) => {
     const orders = rows.map((r) => ({
       ...r,
       amount_cents: parseInt(r.amount_cents, 10),
+      quantity: parseInt(r.quantity, 10) || 1,
       user_email: emailMap[r.user_id] || null,
     }));
 
@@ -209,8 +245,6 @@ router.get('/orders', async (req, res) => {
 
 // ==========================================
 // PATCH /api/v1/admin/orders/gift/:id
-// Body: { status, provider_name, provider_order_id, provider_tracking_number, provider_tracking_url }
-// Auto-decrements gift stock when status flips to IN_TRANSIT
 // ==========================================
 router.patch('/orders/gift/:id', async (req, res) => {
   const id = parseInt(req.params.id, 10);
@@ -257,7 +291,6 @@ router.patch('/orders/gift/:id', async (req, res) => {
        provider_tracking_number || null, provider_tracking_url || null, id]
     );
 
-    // Auto-decrement stock once when flipping into IN_TRANSIT (and not already there)
     let stockDecremented = false;
     if (status === 'IN_TRANSIT' && prevStatus !== 'IN_TRANSIT' && prevStatus !== 'DELIVERED') {
       await client.query(
@@ -269,7 +302,6 @@ router.patch('/orders/gift/:id', async (req, res) => {
       stockDecremented = true;
     }
 
-    // Audit log
     await client.query(
       `INSERT INTO public.admin_audit_log (admin_email, action, target_type, target_id, details)
        VALUES ($1, 'order.status_update', 'gift_order', $2, $3)`,
@@ -277,7 +309,6 @@ router.patch('/orders/gift/:id', async (req, res) => {
     );
 
     await client.query('COMMIT');
-
     return res.status(200).json({ success: true, stockDecremented });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -322,6 +353,91 @@ router.patch('/orders/boost/:id', async (req, res) => {
   } catch (err) {
     console.error('[ADMIN BOOST UPDATE ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to update boost order.' });
+  }
+});
+
+// ==========================================
+// GET /api/v1/admin/sessions — OTP sessions
+// ==========================================
+router.get('/sessions', async (req, res) => {
+  const { status, limit = 100 } = req.query;
+  const lim = Math.min(parseInt(limit, 10) || 100, 200);
+
+  try {
+    const params = [];
+    let where = '';
+    if (status && status !== 'all') {
+      params.push(status);
+      where = `WHERE s.status = $1`;
+    }
+
+    const { rows } = await db.query(
+      `SELECT s.id, s.user_id, u.email AS user_email,
+              s.service, s.phone_number, s.status, s.cost_cents,
+              s.expires_at, s.refunded_at, s.created_at
+       FROM public.sessions s
+       LEFT JOIN public.users u ON u.id = s.user_id
+       ${where}
+       ORDER BY s.created_at DESC
+       LIMIT ${lim}`,
+      params
+    );
+
+    const sessions = rows.map((s) => ({
+      ...s,
+      cost_cents: parseInt(s.cost_cents, 10),
+    }));
+
+    return res.status(200).json({ success: true, sessions });
+  } catch (err) {
+    console.error('[ADMIN SESSIONS ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch sessions.' });
+  }
+});
+
+// ==========================================
+// GET /api/v1/admin/transactions — full ledger
+// ==========================================
+router.get('/transactions', async (req, res) => {
+  const { type, email, limit = 100 } = req.query;
+  const lim = Math.min(parseInt(limit, 10) || 100, 300);
+
+  try {
+    const params = [];
+    const conditions = [];
+
+    if (type && type !== 'all') {
+      params.push(type);
+      conditions.push(`t.type = $${params.length}`);
+    }
+    if (email) {
+      params.push(`%${email.toLowerCase()}%`);
+      conditions.push(`LOWER(u.email) LIKE $${params.length}`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const { rows } = await db.query(
+      `SELECT t.id, t.user_id, u.email AS user_email,
+              t.amount_cents, t.type, t.reference, t.status,
+              t.notes, t.created_at
+       FROM public.transactions t
+       LEFT JOIN public.users u ON u.id = t.user_id
+       ${where}
+       ORDER BY t.created_at DESC
+       LIMIT ${lim}`,
+      params
+    );
+
+    const transactions = rows.map((t) => ({
+      ...t,
+      amount_cents: parseInt(t.amount_cents, 10),
+    }));
+
+    return res.status(200).json({ success: true, transactions });
+  } catch (err) {
+    console.error('[ADMIN TRANSACTIONS ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch transactions.' });
   }
 });
 

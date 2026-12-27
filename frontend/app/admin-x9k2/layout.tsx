@@ -4,8 +4,15 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Shield, LayoutDashboard, Package, LogOut, History } from 'lucide-react';
-import { api } from '@/lib/api';
+import {
+  Shield,
+  LayoutDashboard,
+  Package,
+  LogOut,
+  History,
+  Phone,
+  Wallet,
+} from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -26,7 +33,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     setChecking(false);
   }, [pathname, router]);
 
-  // Login page bypasses shell
   if (pathname === '/admin-x9k2') {
     return <>{children}</>;
   }
@@ -44,6 +50,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const navItems = [
     { name: 'Overview', href: '/admin-x9k2/dashboard', icon: LayoutDashboard },
     { name: 'Orders', href: '/admin-x9k2/orders', icon: Package },
+    { name: 'OTP Sessions', href: '/admin-x9k2/sessions', icon: Phone },
+    { name: 'Transactions', href: '/admin-x9k2/transactions', icon: Wallet },
     { name: 'Audit Log', href: '/admin-x9k2/audit', icon: History },
   ];
 
@@ -56,7 +64,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50">
       <div className="flex flex-col md:flex-row min-h-screen">
-        {/* Sidebar */}
         <aside className="md:w-56 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-4 space-y-2 md:min-h-screen">
           <div className="flex items-center gap-2 mb-6">
             <Shield className="h-5 w-5 text-blue-500" />

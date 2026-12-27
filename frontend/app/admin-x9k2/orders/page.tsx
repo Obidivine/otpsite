@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, Suspense } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { api } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
@@ -16,8 +16,8 @@ function OrdersInner() {
   const searchParams = useSearchParams();
   const qc = useQueryClient();
 
-  const [type, setType] = useState(searchParams.get('type') || '');
-  const [status, setStatus] = useState(searchParams.get('status') || '');
+  const [type, setType] = useState(searchParams.get('type') || 'all');
+  const [status, setStatus] = useState(searchParams.get('status') || 'all');
   const [selected, setSelected] = useState<any>(null);
 
   const { data, isLoading } = useQuery({
@@ -25,8 +25,9 @@ function OrdersInner() {
     queryFn: async () => {
       const token = localStorage.getItem('admin_token');
       const params = new URLSearchParams();
-      if (type) params.set('type', type);
-      if (status) params.set('status', status);
+      if (type && type !== 'all') params.set('type', type);
+      if (status && status !== 'all') params.set('status', status);
+      params.set('limit', '50');
       const { data } = await api.get(`/api/v1/admin/orders?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -49,7 +50,7 @@ function OrdersInner() {
             onChange={(e) => setType(e.target.value)}
             className="mt-1 bg-slate-900 border border-slate-700 text-white rounded px-3 py-2 text-sm"
           >
-            <option value="">All</option>
+            <option value="all">All</option>
             <option value="gift">Gift</option>
             <option value="boost">Boost</option>
             <option value="product">Product</option>
@@ -62,13 +63,15 @@ function OrdersInner() {
             onChange={(e) => setStatus(e.target.value)}
             className="mt-1 bg-slate-900 border border-slate-700 text-white rounded px-3 py-2 text-sm"
           >
-            <option value="">All</option>
+            <option value="all">All</option>
             <option value="PENDING">PENDING</option>
             <option value="IN_TRANSIT">IN_TRANSIT</option>
             <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY</option>
             <option value="DELIVERED">DELIVERED</option>
             <option value="COMPLETED">COMPLETED</option>
+            <option value="IN_PROGRESS">IN_PROGRESS</option>
             <option value="CANCELED">CANCELED</option>
+            <option value="REFUNDED">REFUNDED</option>
           </select>
         </div>
       </div>
@@ -241,7 +244,7 @@ User: ${order.user_email}`;
                 <p className="text-white whitespace-pre-line">
                   {order.address_line1}
                   {order.address_line2 ? `, ${order.address_line2}` : ''}
-                  {`\n${order.city}, ${order.state_code} ${order.postal_code}\n${order.country}`}
+                  {`\n${order.city || ''}, ${order.state_code || ''} ${order.postal_code || ''}\n${order.country || ''}`}
                 </p>
               </div>
               {order.letter_text && (
