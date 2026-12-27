@@ -12,6 +12,7 @@ import {
   History,
   Phone,
   Wallet,
+  Gift,
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -53,6 +54,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: 'OTP Sessions', href: '/admin-x9k2/sessions', icon: Phone },
     { name: 'Transactions', href: '/admin-x9k2/transactions', icon: Wallet },
     { name: 'Audit Log', href: '/admin-x9k2/audit', icon: History },
+	{ name: 'Gifts', href: '/admin-x9k2/gifts', icon: Gift },
   ];
 
   function handleLogout() {

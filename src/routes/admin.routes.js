@@ -3,8 +3,29 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const multer = require('multer');
+const { createClient } = require('@supabase/supabase-js');
 const db = require('../config/db');
 const authenticateAdmin = require('../middleware/adminAuth.middleware');
+
+// Supabase client for storage uploads (Service Role — bypasses RLS)
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+// Multer memory storage — 10 MB limit, images only
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (['image/jpeg', 'image/png', 'image/jpg'].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPEG or PNG images are allowed.'));
+    }
+  },
+});
 
 // ==========================================
 // POST /api/v1/admin/login
@@ -44,6 +65,41 @@ router.post('/login', async (req, res) => {
 });
 
 router.use(authenticateAdmin);
+
+// ==========================================
+// POST /api/v1/admin/upload-image
+// ==========================================
+router.post('/upload-image', upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image uploaded.' });
+
+    const ext = req.file.originalname.split('.').pop() || 'jpg';
+    const fileName = `gift_${Date.now()}.${ext}`;
+
+    const { data, error } = await supabase.storage
+      .from('gift-uploads')
+      .upload(fileName, req.file.buffer, {
+        contentType: req.file.mimetype,
+        upsert: false,
+      });
+
+    if (error) {
+      console.error('[ADMIN UPLOAD ERROR]:', error.message);
+      return res.status(500).json({ error: 'Failed to upload image.' });
+    }
+
+    const { data: publicUrl } = supabase.storage
+      .from('gift-uploads')
+      .getPublicUrl(data.path);
+
+    return res.status(200).json({ success: true, url: publicUrl.publicUrl });
+  } catch (err) {
+    console.error('[ADMIN UPLOAD EXCEPTION]:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// (keep everything else below: /stats/overview, /orders, etc.)
 
 // ==========================================
 // GET /api/v1/admin/stats/overview
@@ -474,6 +530,191 @@ router.get('/audit-log', async (req, res) => {
   } catch (err) {
     console.error('[ADMIN AUDIT ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to fetch audit log.' });
+  }
+});
+
+// ==========================================
+// ADMIN — GIFT CATALOG MANAGEMENT
+// ==========================================
+
+// GET /api/v1/admin/gift-products
+router.get('/gift-products', async (req, res) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT * FROM public.gift_products ORDER BY id ASC`
+    );
+    const gifts = rows.map((g) => ({
+      ...g,
+      price_cents: parseInt(g.price_cents, 10),
+      stock_count: parseInt(g.stock_count, 10),
+      non_us_surcharge_cents: parseInt(g.non_us_surcharge_cents, 10),
+      tracking_delay_days: parseInt(g.tracking_delay_days, 10),
+    }));
+    return res.status(200).json({ success: true, gifts });
+  } catch (err) {
+    console.error('[ADMIN GIFT LIST ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch gifts.' });
+  }
+});
+
+// POST /api/v1/admin/gift-products
+router.post('/gift-products', async (req, res) => {
+  const {
+    name,
+    description,
+    image_url,
+    price_cents,
+    stock_count,
+    tier,
+    allows_letter,
+    requires_upload,
+    requires_description,
+    custom_only_qty_one,
+    non_us_surcharge_cents,
+    tracking_delay_days,
+  } = req.body;
+
+  if (!name || !image_url || !price_cents || !tier) {
+    return res.status(400).json({ error: 'name, image_url, price_cents, tier are required.' });
+  }
+  const validTiers = ['same_day', '2_3_days', 'worldwide_8_10_days'];
+  if (!validTiers.includes(tier)) {
+    return res.status(400).json({ error: 'Invalid tier.' });
+  }
+
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO public.gift_products
+        (name, description, image_url, price_cents, stock_count, tier,
+         allows_letter, requires_upload, requires_description,
+         custom_only_qty_one, non_us_surcharge_cents, tracking_delay_days)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       RETURNING *`,
+      [
+        name,
+        description || null,
+        image_url,
+        parseInt(price_cents, 10),
+        parseInt(stock_count, 10) || 0,
+        tier,
+        !!allows_letter,
+        !!requires_upload,
+        !!requires_description,
+        !!custom_only_qty_one,
+        parseInt(non_us_surcharge_cents, 10) || 0,
+        parseInt(tracking_delay_days, 10) || 0,
+      ]
+    );
+
+    const created = rows[0];
+
+    await db.query(
+      `INSERT INTO public.admin_audit_log (admin_email, action, target_type, target_id, details)
+       VALUES ($1, 'gift_product.create', 'gift_product', $2, $3)`,
+      [req.admin.email, String(created.id), JSON.stringify({ name, price_cents, tier })]
+    );
+
+    return res.status(201).json({ success: true, gift: created });
+  } catch (err) {
+    console.error('[ADMIN GIFT CREATE ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to create gift.' });
+  }
+});
+
+// PATCH /api/v1/admin/gift-products/:id
+router.patch('/gift-products/:id', async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const {
+    name,
+    description,
+    image_url,
+    price_cents,
+    stock_count,
+    tier,
+    is_available,
+    allows_letter,
+    requires_upload,
+    requires_description,
+    custom_only_qty_one,
+    non_us_surcharge_cents,
+    tracking_delay_days,
+  } = req.body;
+
+  try {
+    const cur = await db.query('SELECT * FROM public.gift_products WHERE id = $1', [id]);
+    if (cur.rows.length === 0) {
+      return res.status(404).json({ error: 'Gift not found.' });
+    }
+
+    const { rows } = await db.query(
+      `UPDATE public.gift_products SET
+         name = COALESCE($1, name),
+         description = COALESCE($2, description),
+         image_url = COALESCE($3, image_url),
+         price_cents = COALESCE($4, price_cents),
+         stock_count = COALESCE($5, stock_count),
+         tier = COALESCE($6, tier),
+         is_available = COALESCE($7, is_available),
+         allows_letter = COALESCE($8, allows_letter),
+         requires_upload = COALESCE($9, requires_upload),
+         requires_description = COALESCE($10, requires_description),
+         custom_only_qty_one = COALESCE($11, custom_only_qty_one),
+         non_us_surcharge_cents = COALESCE($12, non_us_surcharge_cents),
+         tracking_delay_days = COALESCE($13, tracking_delay_days)
+       WHERE id = $14
+       RETURNING *`,
+      [
+        name ?? null,
+        description ?? null,
+        image_url ?? null,
+        price_cents != null ? parseInt(price_cents, 10) : null,
+        stock_count != null ? parseInt(stock_count, 10) : null,
+        tier ?? null,
+        is_available != null ? !!is_available : null,
+        allows_letter != null ? !!allows_letter : null,
+        requires_upload != null ? !!requires_upload : null,
+        requires_description != null ? !!requires_description : null,
+        custom_only_qty_one != null ? !!custom_only_qty_one : null,
+        non_us_surcharge_cents != null ? parseInt(non_us_surcharge_cents, 10) : null,
+        tracking_delay_days != null ? parseInt(tracking_delay_days, 10) : null,
+        id,
+      ]
+    );
+
+    await db.query(
+      `INSERT INTO public.admin_audit_log (admin_email, action, target_type, target_id, details)
+       VALUES ($1, 'gift_product.update', 'gift_product', $2, $3)`,
+      [req.admin.email, String(id), JSON.stringify(req.body)]
+    );
+
+    return res.status(200).json({ success: true, gift: rows[0] });
+  } catch (err) {
+    console.error('[ADMIN GIFT UPDATE ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to update gift.' });
+  }
+});
+
+// DELETE /api/v1/admin/gift-products/:id
+router.delete('/gift-products/:id', async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  try {
+    const cur = await db.query('SELECT id FROM public.gift_products WHERE id = $1', [id]);
+    if (cur.rows.length === 0) {
+      return res.status(404).json({ error: 'Gift not found.' });
+    }
+
+    await db.query('DELETE FROM public.gift_products WHERE id = $1', [id]);
+
+    await db.query(
+      `INSERT INTO public.admin_audit_log (admin_email, action, target_type, target_id, details)
+       VALUES ($1, 'gift_product.delete', 'gift_product', $2, $3)`,
+      [req.admin.email, String(id), JSON.stringify({})]
+    );
+
+    return res.status(200).json({ success: true });
+  } catch (err) {
+    console.error('[ADMIN GIFT DELETE ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to delete gift.' });
   }
 });
 
