@@ -116,103 +116,108 @@ router.get('/orders', async (req, res) => {
   try {
     const parts = [];
     const params = [];
-
     const hasStatus = status && status !== 'all';
 
+    // GIFT
     if (!type || type === 'all' || type === 'gift') {
-      if (hasStatus) params.push(status);
-      const p = hasStatus ? `$${params.length}` : null;
-
+      let where = '';
+      if (hasStatus) {
+        params.push(status);
+        where = `WHERE status = $${params.length}`;
+      }
       parts.push(`
         SELECT
-          CAST('gift' AS TEXT) AS kind,
-          id,
-          CAST(reference AS TEXT) AS reference,
-          user_id,
-          CAST(gift_name AS TEXT) AS item_name,
-          total_cents AS amount_cents,
-          CAST(status AS TEXT) AS status,
-          created_at,
-          CAST(tier AS TEXT) AS tier,
-          CAST(custom_image_url AS TEXT) AS custom_image_url,
-          CAST(custom_description AS TEXT) AS custom_description,
-          CAST(letter_text AS TEXT) AS letter_text,
-          CAST(recipient_name AS TEXT) AS recipient_name,
-          CAST(recipient_phone AS TEXT) AS recipient_phone,
-          CAST(address_line1 AS TEXT) AS address_line1,
-          CAST(address_line2 AS TEXT) AS address_line2,
-          CAST(city AS TEXT) AS city,
-          CAST(state_code AS TEXT) AS state_code,
-          CAST(postal_code AS TEXT) AS postal_code,
-          CAST(country AS TEXT) AS country,
-          CAST(NULL AS TEXT) AS link,
-          quantity
+          'gift'::text        AS kind,
+          id                  AS id,
+          reference::text     AS reference,
+          user_id             AS user_id,
+          gift_name::text     AS item_name,
+          total_cents         AS amount_cents,
+          status::text        AS status,
+          created_at          AS created_at,
+          tier::text          AS tier,
+          custom_image_url::text   AS custom_image_url,
+          custom_description::text AS custom_description,
+          letter_text::text        AS letter_text,
+          recipient_name::text     AS recipient_name,
+          recipient_phone::text    AS recipient_phone,
+          address_line1::text      AS address_line1,
+          address_line2::text      AS address_line2,
+          city::text               AS city,
+          state_code::text         AS state_code,
+          postal_code::text        AS postal_code,
+          country::text            AS country,
+          NULL::text               AS link,
+          quantity                 AS quantity
         FROM public.gift_orders
-        ${p ? `WHERE status = ${p}` : ''}
+        ${where}
       `);
     }
 
+    // BOOST
     if (!type || type === 'all' || type === 'boost') {
-      if (hasStatus) params.push(status);
-      const p = hasStatus ? `$${params.length}` : null;
-
+      let where = '';
+      if (hasStatus) {
+        params.push(status);
+        where = `WHERE status = $${params.length}`;
+      }
       parts.push(`
         SELECT
-          CAST('boost' AS TEXT) AS kind,
-          id,
-          CAST('BOOST-' || id AS TEXT) AS reference,
-          user_id,
-          CAST(platform || ' ' || service_name AS TEXT) AS item_name,
-          charge_cents AS amount_cents,
-          CAST(status AS TEXT) AS status,
-          created_at,
-          CAST(NULL AS TEXT) AS tier,
-          CAST(NULL AS TEXT) AS custom_image_url,
-          CAST(NULL AS TEXT) AS custom_description,
-          CAST(NULL AS TEXT) AS letter_text,
-          CAST(NULL AS TEXT) AS recipient_name,
-          CAST(NULL AS TEXT) AS recipient_phone,
-          CAST(link AS TEXT) AS address_line1,
-          CAST(NULL AS TEXT) AS address_line2,
-          CAST(NULL AS TEXT) AS city,
-          CAST(NULL AS TEXT) AS state_code,
-          CAST(NULL AS TEXT) AS postal_code,
-          CAST(NULL AS TEXT) AS country,
-          CAST(link AS TEXT) AS link,
-          quantity
+          'boost'::text                         AS kind,
+          id                                    AS id,
+          ('BOOST-' || id)::text                AS reference,
+          user_id                               AS user_id,
+          (platform || ' ' || service_name)::text AS item_name,
+          charge_cents                          AS amount_cents,
+          status::text                          AS status,
+          created_at                            AS created_at,
+          NULL::text                            AS tier,
+          NULL::text                            AS custom_image_url,
+          NULL::text                            AS custom_description,
+          NULL::text                            AS letter_text,
+          NULL::text                            AS recipient_name,
+          NULL::text                            AS recipient_phone,
+          NULL::text                            AS address_line1,
+          NULL::text                            AS address_line2,
+          NULL::text                            AS city,
+          NULL::text                            AS state_code,
+          NULL::text                            AS postal_code,
+          NULL::text                            AS country,
+          link::text                            AS link,
+          quantity                              AS quantity
         FROM public.boost_orders
-        ${p ? `WHERE status = ${p}` : ''}
+        ${where}
       `);
     }
 
+    // PRODUCT
     if (!type || type === 'all' || type === 'product') {
-      // Product orders table has no status column — always PENDING.
-      // Only include them if status filter is "all" or "PENDING".
+      // orders table has no status column — only show when status is all/PENDING
       if (!hasStatus || status === 'PENDING') {
         parts.push(`
           SELECT
-            CAST('product' AS TEXT) AS kind,
-            o.id,
-            CAST('ORD-' || o.id AS TEXT) AS reference,
-            o.user_id,
-            CAST(p.name AS TEXT) AS item_name,
-            p.price_cents AS amount_cents,
-            CAST('PENDING' AS TEXT) AS status,
-            o.created_at,
-            CAST(NULL AS TEXT) AS tier,
-            CAST(NULL AS TEXT) AS custom_image_url,
-            CAST(NULL AS TEXT) AS custom_description,
-            CAST(NULL AS TEXT) AS letter_text,
-            CAST(NULL AS TEXT) AS recipient_name,
-            CAST(NULL AS TEXT) AS recipient_phone,
-            CAST(o.delivery_email AS TEXT) AS address_line1,
-            CAST(NULL AS TEXT) AS address_line2,
-            CAST(NULL AS TEXT) AS city,
-            CAST(NULL AS TEXT) AS state_code,
-            CAST(NULL AS TEXT) AS postal_code,
-            CAST(NULL AS TEXT) AS country,
-            CAST(NULL AS TEXT) AS link,
-            1 AS quantity
+            'product'::text            AS kind,
+            o.id                       AS id,
+            ('ORD-' || o.id)::text     AS reference,
+            o.user_id                  AS user_id,
+            p.name::text               AS item_name,
+            p.price_cents              AS amount_cents,
+            'PENDING'::text            AS status,
+            o.created_at               AS created_at,
+            NULL::text                 AS tier,
+            NULL::text                 AS custom_image_url,
+            NULL::text                 AS custom_description,
+            NULL::text                 AS letter_text,
+            NULL::text                 AS recipient_name,
+            NULL::text                 AS recipient_phone,
+            o.delivery_email::text     AS address_line1,
+            NULL::text                 AS address_line2,
+            NULL::text                 AS city,
+            NULL::text                 AS state_code,
+            NULL::text                 AS postal_code,
+            NULL::text                 AS country,
+            NULL::text                 AS link,
+            1                          AS quantity
           FROM public.orders o
           JOIN public.products p ON p.id = o.item_id
         `);
