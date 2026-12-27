@@ -118,7 +118,7 @@ router.get('/orders', async (req, res) => {
     const params = [];
     const hasStatus = status && status !== 'all';
 
-    // GIFT
+        // GIFT
     if (!type || type === 'all' || type === 'gift') {
       let where = '';
       if (hasStatus) {
@@ -128,9 +128,9 @@ router.get('/orders', async (req, res) => {
       parts.push(`
         SELECT
           'gift'::text        AS kind,
-          id                  AS id,
+          id::text            AS id,
           reference::text     AS reference,
-          user_id             AS user_id,
+          user_id::text       AS user_id,
           gift_name::text     AS item_name,
           total_cents         AS amount_cents,
           status::text        AS status,
@@ -164,9 +164,9 @@ router.get('/orders', async (req, res) => {
       parts.push(`
         SELECT
           'boost'::text                         AS kind,
-          id                                    AS id,
+          id::text                              AS id,
           ('BOOST-' || id)::text                AS reference,
-          user_id                               AS user_id,
+          user_id::text                         AS user_id,
           (platform || ' ' || service_name)::text AS item_name,
           charge_cents                          AS amount_cents,
           status::text                          AS status,
@@ -197,9 +197,9 @@ router.get('/orders', async (req, res) => {
         parts.push(`
           SELECT
             'product'::text            AS kind,
-            o.id                       AS id,
+            o.id::text                 AS id,
             ('ORD-' || o.id)::text     AS reference,
-            o.user_id                  AS user_id,
+            o.user_id::text            AS user_id,
             p.name::text               AS item_name,
             p.price_cents              AS amount_cents,
             'PENDING'::text            AS status,
