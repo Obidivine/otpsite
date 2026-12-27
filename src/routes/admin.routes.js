@@ -115,8 +115,14 @@ router.get('/orders', async (req, res) => {
 
   try {
     const parts = [];
+    const params = [];
+
+    const hasStatus = status && status !== 'all';
 
     if (!type || type === 'all' || type === 'gift') {
+      if (hasStatus) params.push(status);
+      const p = hasStatus ? `$${params.length}` : null;
+
       parts.push(`
         SELECT
           CAST('gift' AS TEXT) AS kind,
@@ -142,11 +148,14 @@ router.get('/orders', async (req, res) => {
           CAST(NULL AS TEXT) AS link,
           quantity
         FROM public.gift_orders
-        ${status && status !== 'all' ? 'WHERE status = $1' : ''}
+        ${p ? `WHERE status = ${p}` : ''}
       `);
     }
 
     if (!type || type === 'all' || type === 'boost') {
+      if (hasStatus) params.push(status);
+      const p = hasStatus ? `$${params.length}` : null;
+
       parts.push(`
         SELECT
           CAST('boost' AS TEXT) AS kind,
@@ -172,38 +181,42 @@ router.get('/orders', async (req, res) => {
           CAST(link AS TEXT) AS link,
           quantity
         FROM public.boost_orders
-        ${status && status !== 'all' ? 'WHERE status = $1' : ''}
+        ${p ? `WHERE status = ${p}` : ''}
       `);
     }
 
     if (!type || type === 'all' || type === 'product') {
-      parts.push(`
-        SELECT
-          CAST('product' AS TEXT) AS kind,
-          o.id,
-          CAST('ORD-' || o.id AS TEXT) AS reference,
-          o.user_id,
-          CAST(p.name AS TEXT) AS item_name,
-          p.price_cents AS amount_cents,
-          CAST('PENDING' AS TEXT) AS status,
-          o.created_at,
-          CAST(NULL AS TEXT) AS tier,
-          CAST(NULL AS TEXT) AS custom_image_url,
-          CAST(NULL AS TEXT) AS custom_description,
-          CAST(NULL AS TEXT) AS letter_text,
-          CAST(NULL AS TEXT) AS recipient_name,
-          CAST(NULL AS TEXT) AS recipient_phone,
-          CAST(o.delivery_email AS TEXT) AS address_line1,
-          CAST(NULL AS TEXT) AS address_line2,
-          CAST(NULL AS TEXT) AS city,
-          CAST(NULL AS TEXT) AS state_code,
-          CAST(NULL AS TEXT) AS postal_code,
-          CAST(NULL AS TEXT) AS country,
-          CAST(NULL AS TEXT) AS link,
-          1 AS quantity
-        FROM public.orders o
-        JOIN public.products p ON p.id = o.item_id
-      `);
+      // Product orders table has no status column — always PENDING.
+      // Only include them if status filter is "all" or "PENDING".
+      if (!hasStatus || status === 'PENDING') {
+        parts.push(`
+          SELECT
+            CAST('product' AS TEXT) AS kind,
+            o.id,
+            CAST('ORD-' || o.id AS TEXT) AS reference,
+            o.user_id,
+            CAST(p.name AS TEXT) AS item_name,
+            p.price_cents AS amount_cents,
+            CAST('PENDING' AS TEXT) AS status,
+            o.created_at,
+            CAST(NULL AS TEXT) AS tier,
+            CAST(NULL AS TEXT) AS custom_image_url,
+            CAST(NULL AS TEXT) AS custom_description,
+            CAST(NULL AS TEXT) AS letter_text,
+            CAST(NULL AS TEXT) AS recipient_name,
+            CAST(NULL AS TEXT) AS recipient_phone,
+            CAST(o.delivery_email AS TEXT) AS address_line1,
+            CAST(NULL AS TEXT) AS address_line2,
+            CAST(NULL AS TEXT) AS city,
+            CAST(NULL AS TEXT) AS state_code,
+            CAST(NULL AS TEXT) AS postal_code,
+            CAST(NULL AS TEXT) AS country,
+            CAST(NULL AS TEXT) AS link,
+            1 AS quantity
+          FROM public.orders o
+          JOIN public.products p ON p.id = o.item_id
+        `);
+      }
     }
 
     if (parts.length === 0) {
@@ -212,7 +225,6 @@ router.get('/orders', async (req, res) => {
 
     const unionQuery = parts.join(' UNION ALL ');
     const orderBy = ` ORDER BY created_at DESC LIMIT ${lim}`;
-    const params = status && status !== 'all' ? [status] : [];
 
     const { rows } = await db.query(unionQuery + orderBy, params);
 
@@ -242,6 +254,7 @@ router.get('/orders', async (req, res) => {
     return res.status(500).json({ error: 'Failed to fetch orders.' });
   }
 });
+
 
 // ==========================================
 // PATCH /api/v1/admin/orders/gift/:id
