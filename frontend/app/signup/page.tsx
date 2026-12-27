@@ -4,7 +4,7 @@
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { api } from '@/lib/api';
+import { postWithRetry } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -27,7 +27,7 @@ function SignupForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState(''); // <-- Added
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -38,7 +38,6 @@ function SignupForm() {
     if (password !== confirmPassword) {
       return setError('Passwords do not match.');
     }
-
     if (password.length < 6) {
       return setError('Password must be at least 6 characters long.');
     }
@@ -46,25 +45,30 @@ function SignupForm() {
     setLoading(true);
 
     try {
-      await api.post('/api/v1/auth/signup', {
+      await postWithRetry('/api/v1/auth/signup', {
         email,
         password,
-        phoneNumber, // <-- Send phone number
+        phoneNumber,
         referralCode: refCode,
       });
 
       toast.success('Account created!', {
-        description: 'Please check your email inbox (or spam folder) for your 6-digit verification code.',
-        duration: 8000, 
+        description:
+          'Please check your email inbox (or spam folder) for your 6-digit verification code.',
+        duration: 8000,
       });
-      
+
       router.push(`/verify-email?email=${encodeURIComponent(email)}`);
-      
     } catch (err: any) {
-      const message =
-        err.response?.data?.error ||
-        err.message ||
-        'Something went wrong. Please try again.';
+      const isTimeout =
+        err.code === 'ECONNABORTED' || /timeout/i.test(err.message || '');
+
+      const message = isTimeout
+        ? 'Connection timed out. Please check your network and try again.'
+        : err.response?.data?.error ||
+          err.message ||
+          'Something went wrong. Please try again.';
+
       setError(message);
     } finally {
       setLoading(false);
@@ -81,7 +85,6 @@ function SignupForm() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          
           {refCode && (
             <div className="mb-4 p-3 bg-green-950/50 border border-green-900 rounded-lg text-green-400 text-sm text-center">
               🎉 You were referred! Sign up and make your first purchase to unlock your friend's ₦1,000 bonus.
@@ -89,7 +92,6 @@ function SignupForm() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            
             <div className="space-y-2">
               <Label htmlFor="email" className="text-slate-300">Email</Label>
               <Input
@@ -103,7 +105,6 @@ function SignupForm() {
               />
             </div>
 
-            
             <div className="space-y-2">
               <Label htmlFor="password" className="text-slate-300">Password</Label>
               <Input
@@ -145,14 +146,17 @@ function SignupForm() {
               </p>
             </div>
 
-
             {error && (
               <div className="text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-md p-3">
                 {error}
               </div>
             )}
 
-            <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold" disabled={loading}>
+            <Button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold"
+              disabled={loading}
+            >
               {loading ? 'Creating account...' : 'Create account'}
             </Button>
           </form>

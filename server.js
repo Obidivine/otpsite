@@ -2,6 +2,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const db = require('./src/config/db');
 
 const authRoutes = require('./src/routes/auth.routes');
 const sessionRoutes = require('./src/routes/session.routes');
@@ -64,6 +65,13 @@ app.use('/api/v1/admin', adminRoutes);
 app.get('/health', (req, res) => {
   return res.status(200).json({ status: 'OK' });
 });
+
+// ==========================================
+// DB KEEPALIVE — keeps Supabase pooler warm
+// ==========================================
+setInterval(() => {
+  db.query('SELECT 1').catch((e) => console.error('[DB KEEPALIVE]:', e.message));
+}, 4 * 60 * 1000);
 
 // ==========================================
 // START
