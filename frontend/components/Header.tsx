@@ -7,6 +7,7 @@ import { useBalance, useNotifications, useMarkNotificationRead } from '@/lib/que
 import { Menu, Bell } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useState } from 'react';
+import { formatMoney } from '@/lib/currency';
 
 export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   const user = useAuthStore((s) => s.user);
@@ -19,9 +20,10 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   
   const [isNotifOpen, setIsNotifOpen] = useState(false);
 
-  const balanceNaira = balanceData
-    ? `₦${(balanceData.balanceCents / 100).toLocaleString('en-NG')}`
-    : '₦—';
+    const currency = (user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
+  const balanceDisplay = balanceData
+    ? formatMoney(balanceData.balanceCents, currency)
+    : '—';
 
   const initials = user?.email ? user.email.substring(0, 2).toUpperCase() : 'U';
   const unreadCount = notifData?.unreadCount || 0;
@@ -56,7 +58,7 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
         >
           <span className="text-slate-400">Balance:</span>{' '}
           {balanceData ? (
-            <span className="text-white font-bold">{balanceNaira}</span>
+            <span className="text-white font-bold">{balanceDisplay}</span>
           ) : (
             <Skeleton className="h-4 w-12 inline-block bg-slate-800" />
           )}

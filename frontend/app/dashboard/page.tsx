@@ -1,11 +1,10 @@
-// frontend/app/dashboard/page.tsx
 'use client';
 
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { BalanceCard } from '@/components/BalanceCard';
-import { useUserSessions, useTransactions, useRentals } from '@/lib/queries';
+import { useUserSessions, useRentals } from '@/lib/queries';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Phone, Shield, Users, TrendingUp, Sparkles, Calendar, Gift } from 'lucide-react';
@@ -24,15 +23,12 @@ export default function DashboardPage() {
 function DashboardContent() {
   const { data: data, isLoading } = useUserSessions();
   const { data: rentalsData, isLoading: rentalsLoading } = useRentals();
-  
+
   const sessions = data?.sessions ?? [];
   const rentals = rentalsData?.rentals ?? [];
 
   const now = Date.now();
-  const activeSessions = sessions.filter(
-    (s) => s.status === 'ACTIVE' && s.expiresAt > now
-  );
-
+  const activeSessions = sessions.filter((s) => s.status === 'ACTIVE' && s.expiresAt > now);
   const totalActive = activeSessions.length + rentals.length;
 
   const products = [
@@ -100,7 +96,6 @@ function DashboardContent() {
 
   return (
     <div className="space-y-8">
-      {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-white tracking-tight">Dashboard</h1>
@@ -108,12 +103,11 @@ function DashboardContent() {
         </div>
       </div>
 
-      {/* BALANCE & STATS ROW */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-1">
           <BalanceCard />
         </div>
-        
+
         <Card className="bg-slate-900 border-slate-800 shadow-none md:col-span-2">
           <CardContent className="p-6 flex flex-col justify-center h-full">
             <h3 className="text-slate-400 text-sm font-medium mb-2">Active Sessions (OTP & Rentals)</h3>
@@ -131,7 +125,6 @@ function DashboardContent() {
         </Card>
       </div>
 
-      {/* PRODUCTS GRID */}
       <div>
         <h2 className="text-xl font-bold text-white mb-4">Our Services</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -145,7 +138,7 @@ function DashboardContent() {
                   </div>
                   <h3 className="text-base font-bold text-white mb-1.5">{product.title}</h3>
                   <p className="text-xs text-slate-400 mb-4 line-clamp-2">{product.desc}</p>
-                  
+
                   <Link href={product.href}>
                     <Button className="w-full h-9 text-sm bg-slate-800 hover:bg-slate-700 text-white font-semibold group-hover:bg-blue-600 group-hover:text-white transition-colors">
                       Explore
@@ -157,16 +150,15 @@ function DashboardContent() {
           })}
         </div>
       </div>
-      
-      {/* REFERRAL BANNER */}
+
       <div className="bg-gradient-to-r from-blue-900/40 to-slate-900 border border-blue-900/50 rounded-xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-blue-500/20 rounded-full">
             <Sparkles className="h-6 w-6 text-blue-400" />
           </div>
           <div>
-            <h3 className="font-bold text-white">Earn ₦1,000 per friend</h3>
-            <p className="text-sm text-slate-400">Share your referral link and cash out to your bank.</p>
+            <h3 className="font-bold text-white">Refer & Earn</h3>
+            <p className="text-sm text-slate-400">Share your referral link and earn wallet credit.</p>
           </div>
         </div>
         <Link href="/dashboard/refer" className="w-full sm:w-auto">

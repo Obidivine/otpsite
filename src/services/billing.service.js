@@ -1,17 +1,13 @@
-// src/services/billing.service.js
 const db = require('../config/db');
 
 class BillingService {
-  /**
-   * TRANSACTION A: Atomic Balance Check & Hold (USD Cents)
-   */
-  async holdRentalFunds(userId, costCents) {
+  async holdRentalFunds(userId, costCents, currency = 'NGN') {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
 
       const userRes = await client.query(
-        `SELECT balance_cents FROM public.users WHERE id = $1 FOR UPDATE;`,
+        'SELECT balance_cents FROM public.users WHERE id = $1 FOR UPDATE;',
         [userId]
       );
 
@@ -24,21 +20,21 @@ class BillingService {
       const balanceCents = parseInt(userRes.rows[0].balance_cents, 10);
 
       if (balanceCents < costCents) {
-        const err = new Error(`Insufficient balance. Required: ${costCents} cents, Available: ${balanceCents} cents.`);
+        const err = new Error('Insufficient balance.');
         err.statusCode = 402;
         throw err;
       }
 
       await client.query(
-        `UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2;`,
+        'UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2;',
         [costCents, userId]
       );
 
       const holdReference = `hold_${userId}_${Date.now()}`;
       await client.query(
-        `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-         VALUES ($1, $2, 'HOLD', $3, 'COMPLETED', 'Temporary hold for number rental');`,
-        [userId, -costCents, holdReference]
+        `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes, currency)
+         VALUES ($1, $2, 'HOLD', $3, 'COMPLETED', 'Temporary hold for number rental', $4);`,
+        [userId, -costCents, holdReference, currency]
       );
 
       await client.query('COMMIT');
@@ -52,34 +48,26 @@ class BillingService {
     }
   }
 
-  /**
-   * TRANSACTION C: Compensation Refund (Provisioning Failure)
-   */
-  async compensateFailedRental(userId, holdReference, costCents, failureReason) {
+  async compensateFailedRental(userId, holdReference, costCents, failureReason, currency = 'NGN') {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
 
-      await client.query(
-        `SELECT id FROM public.users WHERE id = $1 FOR UPDATE;`,
-        [userId]
-      );
+      await client.query('SELECT id FROM public.users WHERE id = $1 FOR UPDATE;', [userId]);
 
       await client.query(
-        `UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2;`,
+        'UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2;',
         [costCents, userId]
       );
 
       const refundReference = `refund_fail_${holdReference}`;
       await client.query(
-        `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-         VALUES ($1, $2, 'REFUND', $3, 'COMPLETED', $4);`,
-        [userId, costCents, refundReference, `Compensating refund: ${failureReason}`]
+        `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes, currency)
+         VALUES ($1, $2, 'REFUND', $3, 'COMPLETED', $4, $5);`,
+        [userId, costCents, refundReference, `Compensating refund: ${failureReason}`, currency]
       );
 
       await client.query('COMMIT');
-      console.log(`[REFUND SUCCESS] User ${userId} credited ${costCents} cents.`);
-
     } catch (err) {
       await client.query('ROLLBACK');
       console.error('[CRITICAL REFUND ERROR]', userId, err.message);
@@ -88,16 +76,13 @@ class BillingService {
     }
   }
 
-  /**
-   * TRANSACTION D: Idempotent Expiry Refund
-   */
   async refundExpiredSession(sessionId, userId) {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
 
       const sessionRes = await client.query(
-        `SELECT id, status, refunded_at, cost_cents FROM public.sessions WHERE id = $1 FOR UPDATE;`,
+        'SELECT id, status, refunded_at, cost_cents, currency FROM public.sessions WHERE id = $1 FOR UPDATE;',
         [sessionId]
       );
 
@@ -114,22 +99,23 @@ class BillingService {
       }
 
       const costCents = parseInt(session.cost_cents, 10);
+      const currency = (session.currency || 'NGN').toUpperCase();
 
       await client.query(
-        `UPDATE public.sessions SET status = 'EXPIRED', refunded_at = NOW() WHERE id = $1;`,
+        "UPDATE public.sessions SET status = 'EXPIRED', refunded_at = NOW() WHERE id = $1;",
         [sessionId]
       );
 
       await client.query(
-        `UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2;`,
+        'UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2;',
         [costCents, userId]
       );
 
       const refundRef = `refund_exp_${sessionId}`;
       await client.query(
-        `INSERT INTO public.transactions (user_id, session_id, amount_cents, type, reference, status, notes)
-         VALUES ($1, $2, $3, 'REFUND', $4, 'COMPLETED', 'Automatic refund for expired session');`,
-        [userId, sessionId, costCents, refundRef]
+        `INSERT INTO public.transactions (user_id, session_id, amount_cents, type, reference, status, notes, currency)
+         VALUES ($1, $2, $3, 'REFUND', $4, 'COMPLETED', 'Automatic refund for expired session', $5);`,
+        [userId, sessionId, costCents, refundRef, currency]
       );
 
       await client.query('COMMIT');

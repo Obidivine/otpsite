@@ -1,9 +1,10 @@
-// frontend/app/dashboard/rentals/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useRentals, useRentalProducts } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -14,29 +15,23 @@ import { RefreshCcw, Search, ChevronDown, AlertTriangle, Clock } from 'lucide-re
 const PROVIDERS = ['All', 'USA (Provider 1)', 'USA (Provider 2)', 'UK', 'Canada', 'Australia', 'Hong Kong'];
 const DURATIONS = ['All', 1, 7, 28, 30, 180, 360];
 
-// --- COUNTDOWN COMPONENT ---
 function Countdown({ expiresAt }: { expiresAt: string }) {
   const [timeLeft, setTimeLeft] = useState('');
 
   useEffect(() => {
     const calculateTime = () => {
       const difference = new Date(expiresAt).getTime() - Date.now();
-      
       if (difference <= 0) {
         setTimeLeft('Expired');
         return;
       }
-
       const days = Math.floor(difference / (1000 * 60 * 60 * 24));
       const hours = Math.floor((difference / (1000 * 60 * 60)) % 24);
       const minutes = Math.floor((difference / 1000 / 60) % 60);
-
       setTimeLeft(`${days}d ${hours}h ${minutes}m`);
     };
-
-    calculateTime(); 
-    const timer = setInterval(calculateTime, 60000); 
-
+    calculateTime();
+    const timer = setInterval(calculateTime, 60000);
     return () => clearInterval(timer);
   }, [expiresAt]);
 
@@ -51,7 +46,9 @@ export default function RentalsPage() {
   const queryClient = useQueryClient();
   const { data: rentalsData, isLoading: rentalsLoading } = useRentals();
   const { data: plansData, isLoading: plansLoading } = useRentalProducts();
-  
+  const user = useAuthStore((s) => s.user);
+  const currency = (plansData?.currency || user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
+
   const [smsCodes, setSmsCodes] = useState<Record<string, any>>({});
   const [selectedProvider, setSelectedProvider] = useState('All');
   const [selectedDuration, setSelectedDuration] = useState<number | string>('All');
@@ -62,14 +59,15 @@ export default function RentalsPage() {
     mutationFn: async (plan: any) => {
       const countryId = parseInt(plan.description.replace('countryId:', ''));
       setBuyingPlanId(plan.id);
-      
-      const { data } = await api.post('/api/v1/rentals/buy', {
-  countryId: countryId,
-  days: parseInt(plan.duration),
-  priceCents: parseInt(plan.price_cents, 10),
-  countryName: plan.brand,
-  service: 'whatsapp', // <-- Add this (or let user pick)
-});
+
+            const { data } = await api.post('/api/v1/rentals/buy', {
+        countryId,
+        days: parseInt(plan.duration),
+        countryName: plan.brand,
+        service: 'whatsapp',
+        planId: plan.id,
+      });
+	  
       return data;
     },
     onSuccess: () => {
@@ -81,7 +79,7 @@ export default function RentalsPage() {
       }, 500);
     },
     onError: (err: any) => {
-      console.error("BUY RENTAL ERROR:", err.response?.data || err.message);
+      console.error('BUY RENTAL ERROR:', err.response?.data || err.message);
       toast.error(err.response?.data?.error || err.message || 'Failed to buy.');
     },
     onSettled: () => setBuyingPlanId(null)
@@ -116,8 +114,6 @@ export default function RentalsPage() {
   return (
     <ProtectedRoute>
       <div className="space-y-8 max-w-5xl mx-auto pb-12">
-        
-        {/* WARNING NOTICE */}
         <div className="bg-amber-950/50 border border-amber-900 rounded-xl p-4 flex items-start gap-3">
           <AlertTriangle className="h-6 w-6 text-amber-500 shrink-0 mt-0.5" />
           <div>
@@ -133,10 +129,9 @@ export default function RentalsPage() {
 
         <div>
           <h1 className="text-3xl font-bold text-white">Long-Term Numbers</h1>
-          <p className="text-slate-400"> Own a number you can use to get SMS codes multiple times from platforms of your choice.</p>
+          <p className="text-slate-400">Own a number you can use to get SMS codes multiple times from platforms of your choice.</p>
         </div>
 
-        {/* FILTERS */}
         <div className="flex flex-col lg:flex-row gap-4 bg-slate-900 p-4 rounded-xl border border-slate-800">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -147,7 +142,7 @@ export default function RentalsPage() {
               className="pl-9 w-full bg-slate-950 border border-slate-700 text-white placeholder:text-slate-500 h-10 rounded-lg focus:outline-none focus:border-blue-500"
             />
           </div>
-          
+
           <div className="flex gap-4 flex-col sm:flex-row">
             <div className="relative">
               <select
@@ -173,42 +168,39 @@ export default function RentalsPage() {
           </div>
         </div>
 
-        {/* BUY SECTION */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {plansLoading ? (
-             <div className="col-span-full text-center text-slate-500 py-8">Loading plans...</div>
+            <div className="col-span-full text-center text-slate-500 py-8">Loading plans...</div>
           ) : filteredPlans.length === 0 ? (
-             <div className="col-span-full text-center text-slate-500 py-8">No plans match your filter.</div>
+            <div className="col-span-full text-center text-slate-500 py-8">No plans match your filter.</div>
           ) : (
             filteredPlans.map((plan: any, i: number) => {
               const isThisPlanProcessing = buyingPlanId === plan.id;
-              // Get flag based on brand
-              const flag = plan.brand.includes('USA') ? '🇺🇸' : 
-                           plan.brand === 'UK' ? '🇬🇧' : 
-                           plan.brand === 'Canada' ? '🇨🇦' : 
-                           plan.brand === 'Australia' ? '🇦🇺' : 
-                           plan.brand === 'Hong Kong' ? '🇭🇰' : '🌍';
+              const flag = plan.brand.includes('USA') ? '🇺🇸' :
+                plan.brand === 'UK' ? '🇬🇧' :
+                plan.brand === 'Canada' ? '🇨🇦' :
+                plan.brand === 'Australia' ? '🇦🇺' :
+                plan.brand === 'Hong Kong' ? '🇭🇰' : '🌍';
 
               return (
                 <Card key={i} className="bg-slate-900 border-slate-800">
                   <CardContent className="p-6">
                     <div className="flex justify-between items-start mb-4">
-                       <div className="flex items-center gap-2">
-                         <span className="text-3xl">{flag}</span>
-                         <div>
-                           <h3 className="text-lg font-bold text-white">{plan.brand}</h3>
-                           <p className="text-slate-400 text-sm">{plan.duration} Days Rental</p>
-                         </div>
-                       </div>
-                       <div className="text-right">
-                         <div className="text-xl font-bold text-blue-500">
-                           ₦{(plan.price_cents / 100).toLocaleString()}
-                         </div>
-                         <div className="text-xs text-slate-500">${(plan.price_cents / 150000).toFixed(2)}</div>
-                       </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-3xl">{flag}</span>
+                        <div>
+                          <h3 className="text-lg font-bold text-white">{plan.brand}</h3>
+                          <p className="text-slate-400 text-sm">{plan.duration} Days Rental</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-xl font-bold text-blue-500">
+                          {formatMoney(plan.price_cents, currency)}
+                        </div>
+                      </div>
                     </div>
-                    <Button 
-                      onClick={() => buyMutation.mutate(plan)} 
+                    <Button
+                      onClick={() => buyMutation.mutate(plan)}
                       disabled={buyingPlanId !== null}
                       className="w-full bg-blue-600 hover:bg-blue-700"
                     >
@@ -221,7 +213,6 @@ export default function RentalsPage() {
           )}
         </div>
 
-        {/* ACTIVE RENTALS TAB */}
         <div id="active-rentals-section">
           <div className="flex items-center gap-6 border-b border-slate-800 mb-4">
             <button className="pb-2 text-white font-bold border-b-2 border-blue-500">Active Rentals</button>
@@ -232,8 +223,8 @@ export default function RentalsPage() {
             <p className="text-slate-400">Loading...</p>
           ) : rentals.length === 0 ? (
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 text-center text-slate-500">
-               <Clock className="h-10 w-10 mx-auto mb-3 text-slate-600" />
-               You have no active rentals. Pick a country to rent your first number.
+              <Clock className="h-10 w-10 mx-auto mb-3 text-slate-600" />
+              You have no active rentals. Pick a country to rent your first number.
             </div>
           ) : (
             <div className="space-y-4">
@@ -242,16 +233,18 @@ export default function RentalsPage() {
                   <CardContent className="p-6 flex flex-col sm:flex-row justify-between items-center gap-4">
                     <div>
                       <div className="font-mono text-xl text-white font-bold">{rental.phone_number}</div>
-                      <div className="text-sm text-slate-400">{rental.plan_name} · Time left: <Countdown expiresAt={rental.expires_at} /></div>
+                      <div className="text-sm text-slate-400">
+                        {rental.plan_name} · Time left: <Countdown expiresAt={rental.expires_at} />
+                      </div>
                     </div>
-                    
+
                     <div className="flex items-center gap-4">
                       {smsCodes[rental.order_code] && (
                         <div className="bg-green-950 border border-green-900 p-3 rounded-lg text-green-400 font-mono text-sm max-w-xs truncate">
                           {smsCodes[rental.order_code].code}
                         </div>
                       )}
-                      <Button 
+                      <Button
                         onClick={() => checkSmsMutation.mutate(rental.order_code)}
                         disabled={checkSmsMutation.isPending}
                         className="bg-slate-800 text-white hover:bg-slate-700"

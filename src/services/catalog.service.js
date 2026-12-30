@@ -1,8 +1,8 @@
-// src/services/catalog.service.js
 const db = require('../config/db');
+const pricing = require('./pricing.service');
 
 class CatalogService {
-  async getCatalogByService(serviceId) {
+  async getCatalogByService(serviceId, currency = 'NGN') {
     const query = `
       SELECT
         c.code AS country_code,
@@ -10,10 +10,11 @@ class CatalogService {
         c.flag_emoji,
         c.smspool_id,
         p.price_cents,
+        p.prices,
         p.stock_count,
         p.success_rate,
         p.is_available,
-        COALESCE(p.priority, 0) AS priority -- Ensure it doesn't crash if NULL
+        COALESCE(p.priority, 0) AS priority
       FROM public.pricing p
       JOIN public.countries c ON p.country_code = c.code
       WHERE p.service_id = $1
@@ -24,22 +25,35 @@ class CatalogService {
     `;
     const { rows } = await db.query(query, [serviceId.toLowerCase()]);
 
-    return rows.map((row) => ({
-      country_code: row.country_code,
-      country_name: row.country_name,
-      flag_emoji: row.flag_emoji,
-      smspool_id: row.smspool_id,
-      price_cents: parseInt(row.price_cents, 10),
-      stock_count: row.stock_count,
-      success_rate: parseFloat(row.success_rate),
-      is_available: row.is_available,
-    }));
+    const cur = String(currency || 'NGN').toUpperCase();
+    const out = [];
+    for (const row of rows) {
+      const resolved = await pricing.getPrice(
+        { price_cents: row.price_cents, prices: row.prices },
+        cur
+      );
+      out.push({
+        country_code: row.country_code,
+        country_name: row.country_name,
+        flag_emoji: row.flag_emoji,
+        smspool_id: row.smspool_id,
+        price_cents: resolved.amountCents,
+        prices: {
+          NGN: parseInt(row.price_cents, 10),
+          ...(row.prices || {}),
+        },
+        currency: cur,
+        stock_count: row.stock_count,
+        success_rate: parseFloat(row.success_rate),
+        is_available: row.is_available,
+      });
+    }
+    return out;
   }
 
-  async getPriceForService(countryCode, serviceId) {
-    // ... (keep this exactly the same)
+  async getPriceForService(countryCode, serviceId, currency = 'NGN') {
     const query = `
-      SELECT price_cents, is_available, stock_count
+      SELECT price_cents, prices, is_available, stock_count
       FROM public.pricing
       WHERE country_code = $1 AND service_id = $2;
     `;
@@ -52,7 +66,11 @@ class CatalogService {
       return null;
     }
 
-    return parseInt(rows[0].price_cents, 10);
+    const resolved = await pricing.getPrice(
+      { price_cents: rows[0].price_cents, prices: rows[0].prices },
+      currency
+    );
+    return resolved.amountCents;
   }
 }
 

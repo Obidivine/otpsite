@@ -1,4 +1,3 @@
-// frontend/app/dashboard/gifts/page.tsx
 'use client';
 
 import { useState, useRef } from 'react';
@@ -10,6 +9,8 @@ import {
   useCreateGiftOrder,
   useBalance,
 } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import { api } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ type GiftItem = {
   custom_only_qty_one: boolean;
   non_us_surcharge_cents: number;
   tracking_delay_days: number;
+  currency?: string;
 };
 
 type GiftOrderRow = {
@@ -47,6 +49,7 @@ type GiftOrderRow = {
   country: string;
   created_at: string;
   tier: string | null;
+  currency?: string;
 };
 
 const TIERS: {
@@ -66,7 +69,7 @@ const TIERS: {
   {
     key: '2_3_days',
     label: '2–3 Days Delivery',
-    sub: 'USA & Canada (+₦15,000 outside USA)',
+    sub: 'USA & Canada (+surcharge outside USA)',
     icon: Clock,
     color: 'text-amber-400',
   },
@@ -95,6 +98,8 @@ const COUNTRIES = [
 export default function GiftsPage() {
   const [tab, setTab] = useState<'catalog' | 'orders'>('catalog');
   const [selectedGift, setSelectedGift] = useState<GiftItem | null>(null);
+  const user = useAuthStore((s) => s.user);
+  const currency = (user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
 
   return (
     <ProtectedRoute>
@@ -113,9 +118,7 @@ export default function GiftsPage() {
           <button
             onClick={() => setTab('catalog')}
             className={`px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === 'catalog'
-                ? 'text-white border-b-2 border-pink-500'
-                : 'text-slate-400 hover:text-white'
+              tab === 'catalog' ? 'text-white border-b-2 border-pink-500' : 'text-slate-400 hover:text-white'
             }`}
           >
             Gift Catalog
@@ -123,9 +126,7 @@ export default function GiftsPage() {
           <button
             onClick={() => setTab('orders')}
             className={`px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === 'orders'
-                ? 'text-white border-b-2 border-pink-500'
-                : 'text-slate-400 hover:text-white'
+              tab === 'orders' ? 'text-white border-b-2 border-pink-500' : 'text-slate-400 hover:text-white'
             }`}
           >
             Active Orders
@@ -133,20 +134,26 @@ export default function GiftsPage() {
         </div>
 
         {tab === 'catalog' ? (
-          <GiftCatalog onSelect={setSelectedGift} />
+          <GiftCatalog onSelect={setSelectedGift} currency={currency} />
         ) : (
-          <GiftOrdersTab />
+          <GiftOrdersTab currency={currency} />
         )}
 
         {selectedGift && (
-          <OrderModal gift={selectedGift} onClose={() => setSelectedGift(null)} />
+          <OrderModal gift={selectedGift} currency={currency} onClose={() => setSelectedGift(null)} />
         )}
       </div>
     </ProtectedRoute>
   );
 }
 
-function GiftCatalog({ onSelect }: { onSelect: (g: GiftItem) => void }) {
+function GiftCatalog({
+  onSelect,
+  currency,
+}: {
+  onSelect: (g: GiftItem) => void;
+  currency: 'NGN' | 'USD' | 'EUR';
+}) {
   const { data, isLoading } = useGiftCatalog();
   const gifts: GiftItem[] = data?.gifts ?? [];
 
@@ -188,6 +195,7 @@ function GiftCatalog({ onSelect }: { onSelect: (g: GiftItem) => void }) {
               {tierGifts.map((g) => {
                 const priceCents = parseInt(String(g.price_cents), 10);
                 const stockCount = parseInt(String(g.stock_count), 10);
+                const itemCurrency = (g.currency || currency) as 'NGN' | 'USD' | 'EUR';
                 return (
                   <Card
                     key={g.id}
@@ -195,25 +203,17 @@ function GiftCatalog({ onSelect }: { onSelect: (g: GiftItem) => void }) {
                   >
                     <div className="aspect-[4/3] bg-slate-800 overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={g.image_url}
-                        alt={g.name}
-                        className="w-full h-full object-cover"
-                      />
+                      <img src={g.image_url} alt={g.name} className="w-full h-full object-cover" />
                     </div>
                     <CardContent className="p-4 flex-1 flex flex-col">
                       <div className="flex items-start justify-between gap-2 mb-1">
-                        <h3 className="text-sm font-bold text-white line-clamp-2">
-                          {g.name}
-                        </h3>
+                        <h3 className="text-sm font-bold text-white line-clamp-2">{g.name}</h3>
                         <span className="text-xs text-slate-500 whitespace-nowrap">
                           {stockCount} in stock
                         </span>
                       </div>
                       {g.description && (
-                        <p className="text-xs text-slate-400 line-clamp-2 mb-2">
-                          {g.description}
-                        </p>
+                        <p className="text-xs text-slate-400 line-clamp-2 mb-2">{g.description}</p>
                       )}
                       <div className="flex flex-wrap gap-1 mb-3">
                         {g.allows_letter && (
@@ -229,7 +229,7 @@ function GiftCatalog({ onSelect }: { onSelect: (g: GiftItem) => void }) {
                       </div>
                       <div className="mt-auto pt-3 border-t border-slate-800 flex items-center justify-between">
                         <span className="text-lg font-bold text-white">
-                          ₦{(priceCents / 100).toLocaleString()}
+                          {formatMoney(priceCents, itemCurrency)}
                         </span>
                         <Button
                           onClick={() => onSelect(g)}
@@ -251,7 +251,15 @@ function GiftCatalog({ onSelect }: { onSelect: (g: GiftItem) => void }) {
   );
 }
 
-function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) {
+function OrderModal({
+  gift,
+  currency,
+  onClose,
+}: {
+  gift: GiftItem;
+  currency: 'NGN' | 'USD' | 'EUR';
+  onClose: () => void;
+}) {
   const { data: balanceData } = useBalance();
   const createOrder = useCreateGiftOrder();
 
@@ -283,7 +291,7 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
   const giftPriceCents = parseInt(String(gift.price_cents), 10);
   const surcharge =
     gift.tier === '2_3_days' && country.toUpperCase() !== 'US'
-      ? parseInt(String(gift.non_us_surcharge_cents), 10) || 1500000
+      ? parseInt(String(gift.non_us_surcharge_cents), 10) || 0
       : 0;
   const totalCents = giftPriceCents * qty + surcharge;
   const canAfford = totalCents > 0 && balanceCents >= totalCents;
@@ -366,7 +374,6 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {/* Quantity */}
           <div>
             <Label className="text-slate-300">
               Quantity (1–5)
@@ -383,7 +390,6 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
             />
           </div>
 
-          {/* Recipient info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label className="text-slate-300">Recipient Full Name</Label>
@@ -406,7 +412,6 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
             </div>
           </div>
 
-          {/* Address */}
           <div>
             <Label className="text-slate-300">Street Address</Label>
             <Input
@@ -484,7 +489,6 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
             </div>
           </div>
 
-          {/* Custom Upload */}
           {gift.requires_upload && (
             <div>
               <Label className="text-slate-300">
@@ -512,11 +516,7 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
                 ) : customImageUrl ? (
                   <div className="flex flex-col items-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={customImageUrl}
-                      alt="Uploaded"
-                      className="h-24 w-24 object-cover rounded-lg mb-2"
-                    />
+                    <img src={customImageUrl} alt="Uploaded" className="h-24 w-24 object-cover rounded-lg mb-2" />
                     <p className="text-xs text-green-400">Uploaded! Click to replace</p>
                   </div>
                 ) : (
@@ -529,7 +529,6 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
             </div>
           )}
 
-          {/* Custom Description */}
           {gift.requires_description && (
             <div>
               <Label className="text-slate-300">
@@ -545,61 +544,44 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
             </div>
           )}
 
-          {/* Letter (only for Same Day & 2-3 Days) */}
           {gift.allows_letter && (
             <div>
-              <Label className="text-slate-300">
-                Personal Letter (optional · max 100 words)
-              </Label>
+              <Label className="text-slate-300">Personal Letter (optional · max 100 words)</Label>
               <textarea
                 value={letterText}
                 onChange={(e) => setLetterText(e.target.value)}
                 placeholder="Write a message for the card/letter..."
                 className="w-full bg-slate-950 border border-slate-700 text-white rounded-md p-2.5 text-sm mt-1 min-h-[80px] focus:outline-none focus:border-pink-500"
               />
-              <p
-                className={`text-xs mt-1 ${
-                  letterWords > 100 ? 'text-red-400' : 'text-slate-500'
-                }`}
-              >
+              <p className={`text-xs mt-1 ${letterWords > 100 ? 'text-red-400' : 'text-slate-500'}`}>
                 {letterWords}/100 words
               </p>
             </div>
           )}
 
-          {/* Summary Board */}
           <div className="bg-slate-950 border border-slate-800 rounded-lg p-4 space-y-2 text-sm">
             <div className="flex justify-between text-slate-400">
               <span>Gift × {qty}</span>
-              <span className="text-white">
-                ₦{(giftPriceCents * qty / 100).toLocaleString()}
-              </span>
+              <span className="text-white">{formatMoney(giftPriceCents * qty, currency)}</span>
             </div>
             {surcharge > 0 && (
               <div className="flex justify-between text-slate-400">
                 <span>Non-US surcharge</span>
-                <span className="text-white">
-                  ₦{(surcharge / 100).toLocaleString()}
-                </span>
+                <span className="text-white">{formatMoney(surcharge, currency)}</span>
               </div>
             )}
             <div className="border-t border-slate-800 pt-2 flex justify-between font-bold">
               <span className="text-white">Total</span>
-              <span className="text-green-400">
-                ₦{(totalCents / 100).toLocaleString()}
-              </span>
+              <span className="text-green-400">{formatMoney(totalCents, currency)}</span>
             </div>
             <div className="flex justify-between text-xs text-slate-500 pt-1">
               <span>Wallet balance</span>
-              <span>₦{(balanceCents / 100).toLocaleString()}</span>
+              <span>{formatMoney(balanceCents, currency)}</span>
             </div>
             {totalCents > 0 && !canAfford && (
               <div className="bg-red-950/50 border border-red-900 rounded p-2 text-xs text-red-300">
                 Insufficient balance.{' '}
-                <Link
-                  href="/dashboard/wallet"
-                  className="text-blue-400 hover:underline font-semibold"
-                >
+                <Link href="/dashboard/wallet" className="text-blue-400 hover:underline font-semibold">
                   Top up →
                 </Link>
               </div>
@@ -626,7 +608,7 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
                   Placing order...
                 </>
               ) : (
-                `Pay ₦${totalCents > 0 ? (totalCents / 100).toLocaleString() : '0'}`
+                `Pay ${totalCents > 0 ? formatMoney(totalCents, currency) : formatMoney(0, currency)}`
               )}
             </Button>
           </div>
@@ -636,7 +618,7 @@ function OrderModal({ gift, onClose }: { gift: GiftItem; onClose: () => void }) 
   );
 }
 
-function GiftOrdersTab() {
+function GiftOrdersTab({ currency }: { currency: 'NGN' | 'USD' | 'EUR' }) {
   const { data, isLoading } = useGiftOrders();
   const orders: GiftOrderRow[] = data?.orders ?? [];
 
@@ -664,6 +646,7 @@ function GiftOrdersTab() {
       {orders.map((o) => {
         const totalCents = parseInt(String(o.total_cents), 10);
         const qty = parseInt(String(o.quantity), 10);
+        const orderCurrency = (o.currency || currency) as 'NGN' | 'USD' | 'EUR';
         return (
           <Card key={o.id} className="bg-slate-900 border-slate-800">
             <CardContent className="p-5">
@@ -682,9 +665,7 @@ function GiftOrdersTab() {
               <div className="grid grid-cols-2 gap-2 text-xs text-slate-400">
                 <div>
                   <span className="block text-slate-500">Total</span>
-                  <span className="text-white">
-                    ₦{(totalCents / 100).toLocaleString()}
-                  </span>
+                  <span className="text-white">{formatMoney(totalCents, orderCurrency)}</span>
                 </div>
                 <div>
                   <span className="block text-slate-500">Destination</span>

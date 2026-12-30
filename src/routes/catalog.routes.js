@@ -1,22 +1,20 @@
-// src/routes/catalog.routes.js
 const express = require('express');
 const router = express.Router();
 const catalogService = require('../services/catalog.service');
+const pricing = require('../services/pricing.service');
+const authenticateToken = require('../middleware/auth.middleware');
 
-// GET /api/v1/catalog?service=whatsapp
-router.get('/', async (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
   const { service } = req.query;
-
-  if (!service) {
-    return res.status(400).json({ error: 'Query parameter "service" is required.' });
-  }
+  if (!service) return res.status(400).json({ error: 'Query parameter "service" is required.' });
 
   try {
-    const items = await catalogService.getCatalogByService(service);
+    const currency = await pricing.getUserCurrency(req.user.id);
+    const items = await catalogService.getCatalogByService(service, currency);
     return res.status(200).json({
       service: service.toLowerCase(),
-      currency: 'USD_CENTS',
-      catalog: items
+      currency,
+      catalog: items,
     });
   } catch (error) {
     console.error('[CATALOG ERROR]:', error.message);

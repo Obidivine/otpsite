@@ -1,10 +1,10 @@
-// frontend/components/SessionCard.tsx
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useResendNumber } from '@/lib/queries';
+import { formatMoney } from '@/lib/currency';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -16,10 +16,12 @@ export function SessionCard({ session }: { session: any }) {
   const resendMutation = useResendNumber();
   const router = useRouter();
 
-  // Check if the session is expired/cancelled AND less than 48 hours old
   const isExpired = session.status === 'EXPIRED' || session.status === 'CANCELLED';
   const hoursSinceCreation = (Date.now() - new Date(session.createdAt).getTime()) / (1000 * 60 * 60);
   const canResend = isExpired && hoursSinceCreation <= 48;
+
+  const currency = (session.currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
+  const costDisplay = formatMoney(session.costCents, currency);
 
   const handleResend = async () => {
     try {
@@ -40,8 +42,8 @@ export function SessionCard({ session }: { session: any }) {
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-3">
               <span className={`text-xs font-bold px-2 py-1 rounded-md ${
-                session.status === 'ACTIVE' ? 'bg-green-950/50 text-green-500' : 
-                session.status === 'COMPLETED' ? 'bg-blue-950/50 text-blue-500' : 
+                session.status === 'ACTIVE' ? 'bg-green-950/50 text-green-500' :
+                session.status === 'COMPLETED' ? 'bg-blue-950/50 text-blue-500' :
                 'bg-red-950/50 text-red-500'
               }`}>
                 {session.status}
@@ -51,12 +53,10 @@ export function SessionCard({ session }: { session: any }) {
             <span className="text-xs text-slate-500">{session.country_name || session.country_code}</span>
           </div>
 
-          <div className="font-mono text-lg font-semibold text-white mb-2">
-            {session.phoneNumber}
-          </div>
+          <div className="font-mono text-lg font-semibold text-white mb-2">{session.phoneNumber}</div>
 
           <div className="flex items-center gap-4 text-xs text-slate-400 mb-4">
-            <span>₦{(session.costCents / 100).toLocaleString('en-NG')}</span>
+            <span>{costDisplay}</span>
             <span>·</span>
             <span>{new Date(session.createdAt).toLocaleDateString()}</span>
           </div>
@@ -69,7 +69,7 @@ export function SessionCard({ session }: { session: any }) {
             </Link>
 
             {canResend && (
-              <Button 
+              <Button
                 onClick={() => setDialogOpen(true)}
                 className="flex-1 bg-slate-800 text-blue-400 hover:bg-slate-700 hover:text-blue-300 border border-slate-700"
               >
@@ -81,7 +81,6 @@ export function SessionCard({ session }: { session: any }) {
         </CardContent>
       </Card>
 
-      {/* THE RESEND WARNING DIALOG */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="bg-slate-900 border-slate-800 text-white">
           <DialogHeader>
@@ -93,18 +92,15 @@ export function SessionCard({ session }: { session: any }) {
               We will attempt to reopen this specific number with our telecom provider for 15 minutes so you can receive a new OTP.
             </DialogDescription>
           </DialogHeader>
-          
-                    <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg my-2 space-y-3">
-             <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-400">Reactivation Fee:</span>
-                {/* DYNAMIC PRICE HERE */}
-                <span className="font-bold text-white">
-                  ₦{(session.costCents / 100).toLocaleString('en-NG')}
-                </span>
-             </div>
-             <p className="text-xs text-amber-500/80 leading-relaxed border-t border-slate-800 pt-3">
-               ⚠️ <strong>Please Note:</strong> Our provider charges us a full fee to reopen closed numbers. If the carrier has permanently recycled this number, delivery is not guaranteed. If the provider fails to reopen it, your funds will be automatically refunded to your wallet.
-             </p>
+
+          <div className="p-4 bg-slate-950 border border-slate-800 rounded-lg my-2 space-y-3">
+            <div className="flex justify-between items-center text-sm">
+              <span className="text-slate-400">Reactivation Fee:</span>
+              <span className="font-bold text-white">{costDisplay}</span>
+            </div>
+            <p className="text-xs text-amber-500/80 leading-relaxed border-t border-slate-800 pt-3">
+              ⚠️ <strong>Please Note:</strong> Our provider charges us a full fee to reopen closed numbers. If the carrier has permanently recycled this number, delivery is not guaranteed. If the provider fails to reopen it, your funds will be automatically refunded to your wallet.
+            </p>
           </div>
 
           <DialogFooter className="flex-col sm:flex-row gap-2 mt-2">
@@ -112,8 +108,7 @@ export function SessionCard({ session }: { session: any }) {
               Cancel
             </Button>
             <Button onClick={handleResend} disabled={resendMutation.isPending} className="bg-blue-600 hover:bg-blue-700 text-white w-full sm:w-auto">
-              {/* DYNAMIC BUTTON TEXT */}
-              {resendMutation.isPending ? 'Processing...' : `Pay ₦${(session.costCents / 100).toLocaleString('en-NG')} & Resend`}
+              {resendMutation.isPending ? 'Processing...' : `Pay ${costDisplay} & Resend`}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -23,7 +23,7 @@ const EMAIL_FROM = process.env.EMAIL_FROM || 'OTP360 Support <onboarding@resend.
 // POST /api/v1/auth/signup
 // ==========================================
 router.post('/signup', authLimiter, async (req, res) => {
-  const { email, password, referralCode, phoneNumber } = req.body;
+    const { email, password, referralCode, phoneNumber, walletCurrency } = req.body;
 
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
@@ -33,7 +33,7 @@ router.post('/signup', authLimiter, async (req, res) => {
   }
 
   try {
-    const user = await userService.createUser(email, password);
+        const user = await userService.createUser(email, password, walletCurrency);
 
     // 1. Generate 6-digit code + 15-min expiry, store it BEFORE responding
     const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
@@ -98,8 +98,8 @@ router.post('/verify-email', async (req, res) => {
   }
 
   try {
-    const userRes = await db.query(
-      'SELECT id, email, balance_cents, referral_code, verification_token FROM public.users WHERE email = $1',
+        const userRes = await db.query(
+      'SELECT id, email, balance_cents, referral_code, wallet_currency, verification_token FROM public.users WHERE email = $1',
       [email.toLowerCase().trim()]
     );
     if (userRes.rows.length === 0) {
@@ -141,6 +141,7 @@ router.post('/verify-email', async (req, res) => {
         email: user.email,
         balance_cents: parseInt(user.balance_cents, 10),
         referralCode: user.referral_code,
+        wallet_currency: user.wallet_currency || 'NGN',
       },
     });
   } catch (err) {

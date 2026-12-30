@@ -1,9 +1,9 @@
-// src/routes/rental.routes.js
 const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 const authenticateToken = require('../middleware/auth.middleware');
 const telecomService = require('../services/telecom.service');
+const pricing = require('../services/pricing.service');
 
 // GET /api/v1/rentals
 router.get('/', authenticateToken, async (req, res) => {
@@ -20,17 +20,10 @@ router.get('/', authenticateToken, async (req, res) => {
 
 // POST /api/v1/rentals/buy
 router.post('/buy', authenticateToken, async (req, res) => {
-  const { countryId, days, priceCents, countryName, service = 'whatsapp' } = req.body;
+  const { countryId, days, countryName, service = 'whatsapp', planId } = req.body;
   const userId = req.user.id;
 
-  // Force numeric values to prevent string comparison bugs
-  const price = parseInt(priceCents, 10);
   const rentalDays = parseInt(days, 10);
-
-  if (!price || price <= 0) {
-    return res.status(400).json({ error: 'Invalid rental price.' });
-  }
-
   if (!rentalDays || rentalDays <= 0) {
     return res.status(400).json({ error: 'Invalid rental duration.' });
   }
@@ -40,15 +33,46 @@ router.post('/buy', authenticateToken, async (req, res) => {
     await client.query('BEGIN');
 
     const userRes = await client.query(
-      'SELECT balance_cents FROM public.users WHERE id = $1 FOR UPDATE',
+      'SELECT balance_cents, wallet_currency FROM public.users WHERE id = $1 FOR UPDATE',
       [userId]
     );
+    if (userRes.rows.length === 0) throw new Error('User account not found.');
 
     const balance = parseInt(userRes.rows[0].balance_cents, 10);
+    const userCurrency = (userRes.rows[0].wallet_currency || 'NGN').toUpperCase();
+
+    let price = 0;
+    if (planId) {
+      const prodRes = await client.query(
+        'SELECT price_cents, prices FROM public.products WHERE id = $1 AND is_available = TRUE',
+        [planId]
+      );
+      if (prodRes.rows.length === 0) throw new Error('Rental plan not found.');
+      const resolved = await pricing.getPrice(
+        { price_cents: prodRes.rows[0].price_cents, prices: prodRes.rows[0].prices },
+        userCurrency
+      );
+      price = resolved.amountCents;
+    } else {
+      const prodRes = await client.query(
+        'SELECT price_cents, prices FROM public.products WHERE category = $1 AND brand = $2 AND duration = $3 AND is_available = TRUE LIMIT 1',
+        ['rentals', countryName, String(rentalDays)]
+      );
+      if (prodRes.rows.length === 0) throw new Error('Rental plan not found.');
+      const resolved = await pricing.getPrice(
+        { price_cents: prodRes.rows[0].price_cents, prices: prodRes.rows[0].prices },
+        userCurrency
+      );
+      price = resolved.amountCents;
+    }
+
+    if (!price || price <= 0) {
+      throw new Error('Invalid rental price.');
+    }
 
     if (balance < price) {
       throw new Error(
-        `Insufficient balance. You have ₦${(balance / 100).toLocaleString()} but need ₦${(price / 100).toLocaleString()}.`
+        `Insufficient balance. You have ${pricing.formatMinor(balance, userCurrency)} but need ${pricing.formatMinor(price, userCurrency)}.`
       );
     }
 
@@ -58,9 +82,9 @@ router.post('/buy', authenticateToken, async (req, res) => {
     );
 
     await client.query(
-      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-       VALUES ($1, $2, 'PURCHASE', 'rent_' || $3, 'COMPLETED', $4)`,
-      [userId, -price, Date.now(), `Rental: ${countryName} - ${rentalDays} Days`]
+      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes, currency)
+       VALUES ($1, $2, 'PURCHASE', 'rent_' || $3, 'COMPLETED', $4, $5)`,
+      [userId, -price, Date.now(), `Rental: ${countryName} - ${rentalDays} Days`, userCurrency]
     );
 
     const providerResult = await telecomService.buyRental(countryId, rentalDays, service, 'smspool');
@@ -69,13 +93,13 @@ router.post('/buy', authenticateToken, async (req, res) => {
     expiresAt.setDate(expiresAt.getDate() + rentalDays);
 
     const rentalRes = await client.query(
-      `INSERT INTO public.rentals (user_id, order_code, phone_number, plan_name, days, price_paid_cents, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
-      [userId, providerResult.orderCode, providerResult.phoneNumber, countryName, rentalDays, price, expiresAt]
+      `INSERT INTO public.rentals (user_id, order_code, phone_number, plan_name, days, price_paid_cents, expires_at, currency)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [userId, providerResult.orderCode, providerResult.phoneNumber, countryName, rentalDays, price, expiresAt, userCurrency]
     );
 
     await client.query('COMMIT');
-    return res.status(200).json({ success: true, rental: rentalRes.rows[0] });
+    return res.status(200).json({ success: true, rental: rentalRes.rows[0], currency: userCurrency });
 
   } catch (err) {
     await client.query('ROLLBACK');
@@ -90,7 +114,7 @@ router.post('/buy', authenticateToken, async (req, res) => {
 router.post('/:orderCode/check-sms', authenticateToken, async (req, res) => {
   try {
     const { orderCode } = req.params;
-    
+
     const rentalRes = await db.query(
       'SELECT id FROM public.rentals WHERE order_code = $1 AND user_id = $2',
       [orderCode, req.user.id]
@@ -101,7 +125,7 @@ router.post('/:orderCode/check-sms', authenticateToken, async (req, res) => {
     }
 
     const smsResult = await telecomService.pollRentalMessages(orderCode);
-    
+
     if (smsResult) {
       return res.status(200).json({ success: true, sms: smsResult });
     } else {

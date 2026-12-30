@@ -1,4 +1,3 @@
-// frontend/app/dashboard/boost/page.tsx
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -11,6 +10,8 @@ import {
   useBalance,
   useCustomRequest,
 } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ type BoostService = {
   rate_per_1000_cents: number;
   min_qty: number;
   max_qty: number;
+  currency?: string;
 };
 
 type BoostOrder = {
@@ -36,6 +38,7 @@ type BoostOrder = {
   charge_cents: number;
   status: string;
   created_at: string;
+  currency?: string;
 };
 
 export default function BoostPage() {
@@ -59,9 +62,7 @@ export default function BoostPage() {
           <button
             onClick={() => setTab('new')}
             className={`px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === 'new'
-                ? 'text-white border-b-2 border-blue-500'
-                : 'text-slate-400 hover:text-white'
+              tab === 'new' ? 'text-white border-b-2 border-blue-500' : 'text-slate-400 hover:text-white'
             }`}
           >
             New Order
@@ -69,9 +70,7 @@ export default function BoostPage() {
           <button
             onClick={() => setTab('history')}
             className={`px-4 py-2 text-sm font-semibold transition-colors ${
-              tab === 'history'
-                ? 'text-white border-b-2 border-blue-500'
-                : 'text-slate-400 hover:text-white'
+              tab === 'history' ? 'text-white border-b-2 border-blue-500' : 'text-slate-400 hover:text-white'
             }`}
           >
             My Orders
@@ -90,9 +89,7 @@ export default function BoostPage() {
           </button>
         </div>
 
-        {showSupportModal && (
-          <SupportRequestModal onClose={() => setShowSupportModal(false)} />
-        )}
+        {showSupportModal && <SupportRequestModal onClose={() => setShowSupportModal(false)} />}
       </div>
     </ProtectedRoute>
   );
@@ -102,11 +99,12 @@ function NewOrderTab() {
   const { data: servicesData, isLoading: servicesLoading } = useBoostServices();
   const { data: balanceData } = useBalance();
   const createOrder = useCreateBoostOrder();
+  const user = useAuthStore((s) => s.user);
+  const currency = (servicesData?.currency || user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
 
   const services: BoostService[] = servicesData?.services ?? [];
 
-  const rawBalance =
-    (balanceData as any)?.balanceCents ?? (balanceData as any)?.balance_cents ?? 0;
+  const rawBalance = (balanceData as any)?.balanceCents ?? (balanceData as any)?.balance_cents ?? 0;
   const balanceCents = parseInt(String(rawBalance), 10);
 
   const platforms: string[] = useMemo(
@@ -135,22 +133,16 @@ function NewOrderTab() {
 
   const qty = parseInt(quantity, 10);
   const validQty = Boolean(
-    selectedService &&
-      !isNaN(qty) &&
-      qty >= selectedService.min_qty &&
-      qty <= selectedService.max_qty
+    selectedService && !isNaN(qty) && qty >= selectedService.min_qty && qty <= selectedService.max_qty
   );
 
   const chargeCents =
-    selectedService && validQty
-      ? Math.ceil((qty / 1000) * selectedService.rate_per_1000_cents)
-      : 0;
+    selectedService && validQty ? Math.ceil((qty / 1000) * selectedService.rate_per_1000_cents) : 0;
 
   const canAfford = chargeCents > 0 && balanceCents >= chargeCents;
   const linkLooksValid = /^https?:\/\//i.test(link.trim());
 
-  const readyToSubmit =
-    !!selectedService && validQty && linkLooksValid && canAfford && !createOrder.isPending;
+  const readyToSubmit = !!selectedService && validQty && linkLooksValid && canAfford && !createOrder.isPending;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -198,9 +190,7 @@ function NewOrderTab() {
               >
                 <option value="">Select a platform...</option>
                 {platforms.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
+                  <option key={p} value={p}>{p}</option>
                 ))}
               </select>
             </div>
@@ -209,25 +199,20 @@ function NewOrderTab() {
               <Label className="text-slate-300">Service</Label>
               <select
                 value={serviceId}
-                onChange={(e) =>
-                  setServiceId(e.target.value ? parseInt(e.target.value, 10) : '')
-                }
+                onChange={(e) => setServiceId(e.target.value ? parseInt(e.target.value, 10) : '')}
                 disabled={!platform}
                 className="mt-1 w-full bg-slate-950 border border-slate-700 text-white rounded-md p-2.5 text-sm focus:outline-none focus:border-blue-500 disabled:opacity-50"
               >
-                <option value="">
-                  {platform ? 'Select a service...' : 'Choose platform first'}
-                </option>
+                <option value="">{platform ? 'Select a service...' : 'Choose platform first'}</option>
                 {platformServices.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.service_name} — ₦{(s.rate_per_1000_cents / 100).toLocaleString()}/1K
+                    {s.service_name} — {formatMoney(s.rate_per_1000_cents, currency)}/1K
                   </option>
                 ))}
               </select>
               {selectedService && (
                 <p className="text-xs text-slate-500 mt-1">
-                  Min: {selectedService.min_qty.toLocaleString()} · Max:{' '}
-                  {selectedService.max_qty.toLocaleString()}
+                  Min: {selectedService.min_qty.toLocaleString()} · Max: {selectedService.max_qty.toLocaleString()}
                 </p>
               )}
             </div>
@@ -243,9 +228,7 @@ function NewOrderTab() {
                 className="bg-slate-950 border-slate-700 text-white mt-1"
               />
               {link && !linkLooksValid && (
-                <p className="text-xs text-red-400 mt-1">
-                  Link must start with http:// or https://
-                </p>
+                <p className="text-xs text-red-400 mt-1">Link must start with http:// or https://</p>
               )}
             </div>
 
@@ -256,17 +239,12 @@ function NewOrderTab() {
                 required
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                placeholder={
-                  selectedService
-                    ? `Between ${selectedService.min_qty} and ${selectedService.max_qty}`
-                    : 'Select a service first'
-                }
+                placeholder={selectedService ? `Between ${selectedService.min_qty} and ${selectedService.max_qty}` : 'Select a service first'}
                 className="bg-slate-950 border-slate-700 text-white mt-1"
               />
               {quantity && selectedService && !validQty && (
                 <p className="text-xs text-red-400 mt-1">
-                  Quantity must be between {selectedService.min_qty.toLocaleString()} and{' '}
-                  {selectedService.max_qty.toLocaleString()}.
+                  Quantity must be between {selectedService.min_qty.toLocaleString()} and {selectedService.max_qty.toLocaleString()}.
                 </p>
               )}
             </div>
@@ -282,7 +260,7 @@ function NewOrderTab() {
                   Placing order...
                 </>
               ) : (
-                `Pay ₦${chargeCents > 0 ? (chargeCents / 100).toLocaleString() : '0'} with Wallet`
+                `Pay ${chargeCents > 0 ? formatMoney(chargeCents, currency) : formatMoney(0, currency)} with Wallet`
               )}
             </Button>
           </form>
@@ -299,45 +277,31 @@ function NewOrderTab() {
         <CardContent className="space-y-3 text-sm">
           <SummaryRow
             label="Service"
-            value={
-              selectedService
-                ? `${selectedService.platform} — ${selectedService.service_name}`
-                : '—'
-            }
+            value={selectedService ? `${selectedService.platform} — ${selectedService.service_name}` : '—'}
           />
           <SummaryRow
             label="Rate / 1K"
-            value={
-              selectedService
-                ? `₦${(selectedService.rate_per_1000_cents / 100).toLocaleString()}`
-                : '—'
-            }
+            value={selectedService ? formatMoney(selectedService.rate_per_1000_cents, currency) : '—'}
           />
           <SummaryRow label="Quantity" value={validQty ? qty.toLocaleString() : '—'} />
 
           <div className="border-t border-slate-800 pt-3">
             <SummaryRow
               label="Total to deduct"
-              value={`₦${chargeCents > 0 ? (chargeCents / 100).toLocaleString() : '0'}`}
+              value={chargeCents > 0 ? formatMoney(chargeCents, currency) : formatMoney(0, currency)}
               bold
               accent
             />
           </div>
 
           <div className="border-t border-slate-800 pt-3">
-            <SummaryRow
-              label="Wallet balance"
-              value={`₦${(balanceCents / 100).toLocaleString()}`}
-            />
+            <SummaryRow label="Wallet balance" value={formatMoney(balanceCents, currency)} />
           </div>
 
           {chargeCents > 0 && !canAfford && (
             <div className="bg-red-950/50 border border-red-900 rounded-md p-3 text-xs text-red-300">
               Insufficient balance.{' '}
-              <Link
-                href="/dashboard/wallet"
-                className="text-blue-400 hover:underline font-semibold"
-              >
+              <Link href="/dashboard/wallet" className="text-blue-400 hover:underline font-semibold">
                 Top up now →
               </Link>
             </div>
@@ -362,11 +326,7 @@ function SummaryRow({
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-slate-400 text-xs">{label}</span>
-      <span
-        className={`text-right break-all ${bold ? 'font-bold' : 'font-medium'} ${
-          accent ? 'text-green-400 text-base' : 'text-white'
-        }`}
-      >
+      <span className={`text-right break-all ${bold ? 'font-bold' : 'font-medium'} ${accent ? 'text-green-400 text-base' : 'text-white'}`}>
         {value}
       </span>
     </div>
@@ -375,6 +335,7 @@ function SummaryRow({
 
 function MyOrdersTab() {
   const { data, isLoading } = useBoostOrders();
+  const user = useAuthStore((s) => s.user);
   const orders: BoostOrder[] = data?.orders ?? [];
 
   if (isLoading) {
@@ -398,47 +359,41 @@ function MyOrdersTab() {
 
   return (
     <div className="space-y-3">
-      {orders.map((o) => (
-        <Card key={o.id} className="bg-slate-900 border-slate-800 shadow-none">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between gap-3 mb-2">
-              <div>
-                <h3 className="font-bold text-white text-sm">
-                  {o.platform} — {o.service_name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {new Date(o.created_at).toLocaleString()}
-                </p>
+      {orders.map((o) => {
+        const orderCurrency = (o.currency || user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
+        return (
+          <Card key={o.id} className="bg-slate-900 border-slate-800 shadow-none">
+            <CardContent className="p-5">
+              <div className="flex items-start justify-between gap-3 mb-2">
+                <div>
+                  <h3 className="font-bold text-white text-sm">
+                    {o.platform} — {o.service_name}
+                  </h3>
+                  <p className="text-xs text-slate-500">{new Date(o.created_at).toLocaleString()}</p>
+                </div>
+                <StatusBadge status={o.status} />
               </div>
-              <StatusBadge status={o.status} />
-            </div>
 
-            <div className="grid grid-cols-2 gap-2 text-xs text-slate-400 mt-3">
-              <div>
-                <span className="block text-slate-500">Quantity</span>
-                <span className="text-white">{o.quantity.toLocaleString()}</span>
+              <div className="grid grid-cols-2 gap-2 text-xs text-slate-400 mt-3">
+                <div>
+                  <span className="block text-slate-500">Quantity</span>
+                  <span className="text-white">{o.quantity.toLocaleString()}</span>
+                </div>
+                <div>
+                  <span className="block text-slate-500">Amount</span>
+                  <span className="text-white">{formatMoney(o.charge_cents, orderCurrency)}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="block text-slate-500">Link</span>
+                  <a href={o.link} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline break-all">
+                    {o.link}
+                  </a>
+                </div>
               </div>
-              <div>
-                <span className="block text-slate-500">Amount</span>
-                <span className="text-white">
-                  ₦{(o.charge_cents / 100).toLocaleString()}
-                </span>
-              </div>
-              <div className="col-span-2">
-                <span className="block text-slate-500">Link</span>
-                <a
-                  href={o.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-blue-400 hover:underline break-all"
-                >
-                  {o.link}
-                </a>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
+            </CardContent>
+          </Card>
+        );
+      })}
     </div>
   );
 }
@@ -451,11 +406,7 @@ function StatusBadge({ status }: { status: string }) {
     REFUNDED: 'bg-blue-950/60 text-blue-400 border-blue-900',
   };
   return (
-    <span
-      className={`text-xs font-semibold px-2 py-1 rounded border ${
-        styles[status] || styles.CANCELED
-      }`}
-    >
+    <span className={`text-xs font-semibold px-2 py-1 rounded border ${styles[status] || styles.CANCELED}`}>
       {status}
     </span>
   );
@@ -529,11 +480,7 @@ function SupportRequestModal({ onClose }: { onClose: () => void }) {
                 className="bg-slate-950 border-slate-700 text-white mt-1"
               />
             </div>
-            <Button
-              type="submit"
-              disabled={requestMutation.isPending}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-            >
+            <Button type="submit" disabled={requestMutation.isPending} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold">
               {requestMutation.isPending ? 'Submitting...' : 'Submit Request'}
             </Button>
           </form>

@@ -18,6 +18,8 @@ const rentalRoutes = require('./src/routes/rental.routes');
 const boostRoutes = require('./src/routes/boost.routes');
 const giftRoutes = require('./src/routes/gift.routes');
 const adminRoutes = require('./src/routes/admin.routes');
+const settingsRoutes = require('./src/routes/settings.routes');
+const paymentWebhookRouter = require('./src/payments/webhook.router');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -60,6 +62,8 @@ app.use('/api/v1/rentals', rentalRoutes);
 app.use('/api/v1/boost', boostRoutes);
 app.use('/api/v1/gifts', giftRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/payments', paymentWebhookRouter);
 
 // Healthcheck
 app.get('/health', (req, res) => {

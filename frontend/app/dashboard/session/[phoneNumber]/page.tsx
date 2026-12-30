@@ -1,17 +1,17 @@
-// frontend/app/dashboard/session/[phoneNumber]/page.tsx
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState, useRef, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { CountdownTimer } from '@/components/CountdownTimer';
 import { OtpDisplay } from '@/components/OtpDisplay';
 import { useSession, useCancelSession } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Copy, Check, AlertCircle, Star, ChevronDown, HelpCircle, X } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,9 +23,7 @@ export default function SessionPage() {
       <Suspense
         fallback={
           <Card className="bg-slate-900 border-slate-800">
-            <CardContent className="p-8 text-center text-slate-400">
-              Loading session...
-            </CardContent>
+            <CardContent className="p-8 text-center text-slate-400">Loading session...</CardContent>
           </Card>
         }
       >
@@ -40,9 +38,7 @@ function SessionLoader() {
   const raw = (params?.phoneNumber as string) || '';
 
   const decoded = decodeURIComponent(raw).trim();
-  const phoneNumber = decoded.startsWith('+')
-    ? decoded
-    : `+${decoded.replace(/^\s+/, '')}`;
+  const phoneNumber = decoded.startsWith('+') ? decoded : `+${decoded.replace(/^\s+/, '')}`;
 
   return <SessionContent phoneNumber={phoneNumber} />;
 }
@@ -51,16 +47,18 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   const router = useRouter();
   const { data: session, isLoading, error } = useSession(phoneNumber);
   const cancelMutation = useCancelSession();
-  
+  const user = useAuthStore((s) => s.user);
+
   const lastOtpCode = useRef<string | null>(null);
   const [copiedNumber, setCopiedNumber] = useState(false);
   const [canCancel, setCanCancel] = useState(false);
   const [isTipsOpen, setIsTipsOpen] = useState(false);
-  
-  // Rating State
+
   const [hasRated, setHasRated] = useState(false);
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
   const [isRatingModalOpen, setIsRatingModalOpen] = useState(false);
+
+  const currency = ((session as any)?.currency || user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
 
   useEffect(() => {
     if (session?.otp?.code && session.otp.code !== lastOtpCode.current) {
@@ -72,26 +70,19 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
     }
   }, [session?.otp?.code]);
 
-  // Set hasRated from backend data to prevent repeat popups
   useEffect(() => {
-    if (session?.hasRated) {
-      setHasRated(true);
-    }
+    if (session?.hasRated) setHasRated(true);
   }, [session?.hasRated]);
 
-  // Trigger the rating popup when the session completes and hasn't been rated
   useEffect(() => {
     if (session?.status === 'COMPLETED' && !session.hasRated && !hasRated) {
-      // Small delay so they can see the OTP first
       const timer = setTimeout(() => setIsRatingModalOpen(true), 1500);
       return () => clearTimeout(timer);
     }
   }, [session?.status, session?.hasRated, hasRated]);
 
-  // The 3-Minute Timer Logic
   useEffect(() => {
     if (!session || session.status !== 'ACTIVE') return;
-
     const createdTime = new Date(session.createdAt).getTime();
     const threeMinutes = 3 * 60 * 1000;
     const timeElapsed = Date.now() - createdTime;
@@ -100,9 +91,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
     if (timeRemaining <= 0) {
       setCanCancel(true);
     } else {
-      const timer = setTimeout(() => {
-        setCanCancel(true);
-      }, timeRemaining);
+      const timer = setTimeout(() => setCanCancel(true), timeRemaining);
       return () => clearTimeout(timer);
     }
   }, [session]);
@@ -157,9 +146,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         <CardContent className="p-8 text-center space-y-4">
           <AlertCircle className="h-12 w-12 text-red-500 mx-auto" />
           <p className="text-slate-300">Session not found or expired.</p>
-          <p className="text-xs text-slate-500 font-mono">
-            Looked up: {phoneNumber}
-          </p>
+          <p className="text-xs text-slate-500 font-mono">Looked up: {phoneNumber}</p>
           <Link href="/dashboard/rent">
             <Button className="bg-blue-600 hover:bg-blue-700 text-white">Rent a New Number</Button>
           </Link>
@@ -169,15 +156,12 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
   }
 
   const isCompleted = session.status === 'COMPLETED';
-  const isExpired =
-    session.status === 'EXPIRED' ||
-    (session.status === 'ACTIVE' && session.expiresAt <= Date.now());
+  const isExpired = session.status === 'EXPIRED' || (session.status === 'ACTIVE' && session.expiresAt <= Date.now());
   const isActive = session.status === 'ACTIVE' && session.expiresAt > Date.now();
   const hasOtp = !!session.otp?.code;
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
-      
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-2xl font-bold text-white">
           {isCompleted ? 'OTP Received' : isExpired ? 'Session Expired' : 'Waiting for OTP'}
@@ -187,13 +171,9 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
 
       <Card className="bg-slate-900 border-slate-800">
         <CardContent className="p-6">
-          <div className="text-xs text-slate-500 mb-2 uppercase tracking-wide">
-            Your temporary number
-          </div>
+          <div className="text-xs text-slate-500 mb-2 uppercase tracking-wide">Your temporary number</div>
           <div className="flex items-center justify-between gap-4">
-            <div className="font-mono text-2xl font-semibold text-white">
-              {phoneNumber}
-            </div>
+            <div className="font-mono text-2xl font-semibold text-white">{phoneNumber}</div>
             <Button variant="outline" size="sm" onClick={copyPhoneNumber} className="border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
               {copiedNumber ? (
                 <><Check className="h-4 w-4 mr-2 text-green-500" /> Copied</>
@@ -203,7 +183,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
             </Button>
           </div>
           <div className="text-xs text-slate-400 mt-3">
-            Service: <span className="capitalize font-medium text-slate-200">{session.service}</span> · Cost: ₦{(session.costCents / 100).toLocaleString('en-NG')}
+            Service: <span className="capitalize font-medium text-slate-200">{session.service}</span> · Cost: {formatMoney(session.costCents, currency)}
           </div>
         </CardContent>
       </Card>
@@ -217,12 +197,9 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         />
       )}
 
-      {/* MERGED SESSION ACTIONS CARD */}
       {isActive && !hasOtp && (
         <Card className="bg-slate-900 border-slate-800">
           <CardContent className="p-6">
-            
-            {/* Waiting for SMS Status */}
             <div className="text-center space-y-3 mb-6">
               <div className="flex items-center justify-center gap-2 text-slate-300">
                 <div className="flex items-center gap-1">
@@ -237,13 +214,12 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
               </p>
             </div>
 
-            {/* Cancel Button */}
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-5 text-center space-y-3 mb-4">
               <p className="text-sm text-slate-400">
                 Changed your mind? You can cancel this session after 3 minutes to get a refund.
               </p>
-              <Button 
-                variant={canCancel ? "default" : "secondary"}
+              <Button
+                variant={canCancel ? 'default' : 'secondary'}
                 disabled={!canCancel || cancelMutation.isPending}
                 onClick={handleCancel}
                 className={`w-full sm:w-auto ${canCancel ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-slate-800 text-slate-500'}`}
@@ -252,9 +228,8 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
               </Button>
             </div>
 
-            {/* Foldable Tips */}
             <div className="bg-slate-950 border border-slate-800 rounded-lg overflow-hidden">
-              <button 
+              <button
                 onClick={() => setIsTipsOpen(!isTipsOpen)}
                 className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-900 transition-colors"
               >
@@ -298,7 +273,6 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
                 </div>
               )}
             </div>
-
           </CardContent>
         </Card>
       )}
@@ -309,7 +283,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
             <AlertCircle className="h-8 w-8 text-amber-500 mx-auto" />
             <p className="font-medium text-amber-400">Session expired</p>
             <p className="text-sm text-amber-200/70">
-              No code was received in time. Your ₦{(session.costCents / 100).toLocaleString('en-NG')} has been refunded.
+              No code was received in time. Your {formatMoney(session.costCents, currency)} has been refunded.
             </p>
             <Link href="/dashboard/rent">
               <Button variant="outline" className="mt-2 border-slate-700 text-slate-300 hover:bg-slate-800 hover:text-white">
@@ -326,13 +300,10 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
         </Link>
       </div>
 
-      {/* RATING POPUP MODAL */}
       <Dialog open={isRatingModalOpen} onOpenChange={setIsRatingModalOpen}>
         <DialogContent className="bg-slate-900 border-slate-800 text-white sm:max-w-md text-center">
-          
-          {/* Custom X button on top right */}
-          <button 
-            onClick={() => setIsRatingModalOpen(false)} 
+          <button
+            onClick={() => setIsRatingModalOpen(false)}
             className="absolute right-4 top-4 text-slate-500 hover:text-white transition-colors"
           >
             <X className="h-5 w-5" />
@@ -341,7 +312,7 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
           <div className="mx-auto w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mb-4">
             <Star className="h-8 w-8 text-yellow-500 fill-current" />
           </div>
-          
+
           <DialogTitle className="text-xl font-bold">Code Delivered! 🎉</DialogTitle>
           <DialogDescription className="text-slate-400 mb-6">
             How was your experience with OTP360? Your feedback helps us improve.
@@ -361,7 +332,6 @@ function SessionContent({ phoneNumber }: { phoneNumber: string }) {
           </div>
         </DialogContent>
       </Dialog>
-
     </div>
   );
 }

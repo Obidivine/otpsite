@@ -6,6 +6,7 @@ export interface User {
   balance_cents: number;
   referralCode?: string;
   created_at?: string;
+  wallet_currency?: 'NGN' | 'USD' | 'EUR';
 }
 
 export interface AuthResponse {

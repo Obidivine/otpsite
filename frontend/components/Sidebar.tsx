@@ -19,6 +19,7 @@ import {
   Calendar,
   Sparkles,
   HelpCircle,
+  Settings,
 } from 'lucide-react';
 
 export function Sidebar({ onClose }: { onClose?: () => void }) {
@@ -45,6 +46,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
     { name: 'Top Up Wallet', href: '/dashboard/wallet', icon: PlusCircle },
     { name: 'Session History', href: '/dashboard/history', icon: History },
     { name: 'Refer & Earn', href: '/dashboard/refer', icon: Sparkles },
+	{ name: 'Settings', href: '/dashboard/settings', icon: Settings },
   ];
 
   const bottomItems = [

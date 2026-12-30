@@ -28,6 +28,7 @@ function SignupForm() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [walletCurrency, setWalletCurrency] = useState<'NGN' | 'USD' | 'EUR'>('NGN');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -50,6 +51,7 @@ function SignupForm() {
         password,
         phoneNumber,
         referralCode: refCode,
+        walletCurrency,
       });
 
       toast.success('Account created!', {
@@ -143,6 +145,29 @@ function SignupForm() {
               />
               <p className="text-xs text-slate-500">
                 for faster support and important updates through SMS & Whatsapp.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-slate-300">Wallet Currency</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {(['NGN', 'USD', 'EUR'] as const).map((cur) => (
+                  <button
+                    key={cur}
+                    type="button"
+                    onClick={() => setWalletCurrency(cur)}
+                    className={`rounded-md border py-2 text-sm font-medium transition-colors ${
+                      walletCurrency === cur
+                        ? 'border-blue-500 bg-blue-600/20 text-blue-400'
+                        : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600'
+                    }`}
+                  >
+                    {cur === 'NGN' ? '₦ NGN' : cur === 'USD' ? '$ USD' : '€ EUR'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">
+                Your wallet and all purchases will be in this currency. You can change it later in Settings.
               </p>
             </div>
 

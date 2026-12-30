@@ -1,4 +1,3 @@
-// src/store/sessionStore.js
 const db = require('../config/db');
 
 class SessionStore {
@@ -8,9 +7,9 @@ class SessionStore {
         id, user_id, service, cost_cents,
         provider, provider_order_id,
         subaccount_sid, subaccount_token, number_sid, phone_number,
-        status, expires_at
+        status, expires_at, currency
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, to_timestamp($12 / 1000.0))
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, to_timestamp($12 / 1000.0), $13)
       RETURNING *;
     `;
     const values = [
@@ -25,14 +24,14 @@ class SessionStore {
       data.numberSid || null,
       data.phoneNumber,
       data.status,
-      data.expiresAt
+      data.expiresAt,
+      data.currency || 'NGN',
     ];
     const { rows } = await db.query(query, values);
     return rows[0];
   }
 
-    async getSessionByPhone(phoneNumber) {
-    // This query ignores the '+' sign and spaces, so it always finds the match
+  async getSessionByPhone(phoneNumber) {
     const query = `
       SELECT s.*, o.code AS otp_code, o.sender AS otp_sender, o.raw_text AS otp_raw_text, o.received_at AS otp_received_at
       FROM public.sessions s
@@ -43,8 +42,6 @@ class SessionStore {
     `;
     const { rows } = await db.query(query, [phoneNumber]);
     if (rows.length === 0) return null;
-    
-    // ... (leave the rest of the mapping exactly the same)
 
     const row = rows[0];
     return {
@@ -52,6 +49,7 @@ class SessionStore {
       userId: row.user_id,
       service: row.service,
       costCents: parseInt(row.cost_cents, 10),
+      currency: row.currency || 'NGN',
       provider: row.provider,
       providerOrderId: row.provider_order_id,
       subaccountSid: row.subaccount_sid,
@@ -60,7 +58,7 @@ class SessionStore {
       phoneNumber: row.phone_number,
       status: row.status,
       expiresAt: new Date(row.expires_at).getTime(),
-	  createdAt: new Date(row.created_at).getTime(),
+      createdAt: new Date(row.created_at).getTime(),
       refundedAt: row.refunded_at,
       otp: row.otp_code ? {
         code: row.otp_code,
@@ -74,7 +72,7 @@ class SessionStore {
   async getUserSessions(userId) {
     const query = `
       SELECT
-        id, user_id, service, cost_cents, phone_number, status,
+        id, user_id, service, cost_cents, currency, phone_number, status,
         provider, expires_at, refunded_at, created_at
       FROM public.sessions
       WHERE user_id = $1
@@ -88,6 +86,7 @@ class SessionStore {
       userId: row.user_id,
       service: row.service,
       costCents: parseInt(row.cost_cents, 10),
+      currency: row.currency || 'NGN',
       phoneNumber: row.phone_number,
       status: row.status,
       provider: row.provider,

@@ -1,9 +1,10 @@
-// frontend/app/dashboard/socials/page.tsx
 'use client';
 
 import { useState, Suspense } from 'react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useSocialLogs, useBuySocialLog, useBalance } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -39,6 +40,8 @@ function SocialsContent() {
   const { data: logsData, isLoading } = useSocialLogs();
   const { data: balanceData } = useBalance();
   const buyMutation = useBuySocialLog();
+  const user = useAuthStore((s) => s.user);
+  const currency = (logsData?.currency || user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
 
   const [activePlatform, setActivePlatform] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,21 +55,19 @@ function SocialsContent() {
   const balanceCents = balanceData?.balanceCents ?? 0;
   const logs = logsData?.logs ?? [];
 
-  // Filter Logic
   const filteredLogs = logs.filter((log: any) => {
     const matchPlatform = activePlatform === 'all' || log.platform === activePlatform;
     const matchSearch = log.title.toLowerCase().includes(searchQuery.toLowerCase());
     return matchPlatform && matchSearch;
   });
 
-  // Group Logic for "View All"
   const displayLogs = activePlatform === 'all' && !searchQuery
-    ? filteredLogs.slice(0, 12) // Show a mix of 12 products on default view
+    ? filteredLogs.slice(0, 12)
     : filteredLogs;
 
   function handleBuyClick(log: any) {
     if (balanceCents < log.price_cents) {
-      toast.error(`Insufficient balance. You need ₦${(log.price_cents / 100).toLocaleString()}.`);
+      toast.error(`Insufficient balance. You need ${formatMoney(log.price_cents, currency)}.`);
       return;
     }
     setSelectedLog(log);
@@ -94,8 +95,6 @@ function SocialsContent() {
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
-      
-      {/* HERO BANNER */}
       <div className="bg-gradient-to-r from-slate-900 to-slate-800 border border-slate-700 rounded-2xl p-8 sm:p-12 text-center relative overflow-hidden">
         <div className="relative z-10">
           <h1 className="text-3xl sm:text-4xl font-black text-white mb-4">
@@ -105,15 +104,13 @@ function SocialsContent() {
             Aged accounts, verified emails, and high-follower profiles for your business and personal use. Instant delivery, fully secure.
           </p>
         </div>
-        {/* Decorative background logos (using text icons for CSS simplicity) */}
         <div className="absolute top-0 left-0 w-full h-full opacity-10 flex flex-wrap gap-8 justify-center items-center pointer-events-none text-6xl">
           <span>📘</span><span>📸</span><span>🎵</span><span>📧</span><span>📱</span>
         </div>
       </div>
 
-          {/* 2FA LOGIN GUIDE BANNER */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-        <button 
+        <button
           onClick={() => setIsGuideOpen(!isGuideOpen)}
           className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-800/50 transition-colors"
         >
@@ -129,9 +126,8 @@ function SocialsContent() {
           <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isGuideOpen ? 'rotate-180' : ''}`} />
         </button>
 
-                {isGuideOpen && (
+        {isGuideOpen && (
           <div className="px-4 pb-6 pt-2 border-t border-slate-800 text-sm text-slate-300 space-y-4">
-            
             <div className="bg-blue-950/30 border border-blue-900/50 rounded-lg p-4 mb-4">
               <p className="text-blue-400 font-semibold mb-1">⚠️ Important: Turn on your VPN first!</p>
               <p className="text-blue-200/70 text-xs">If the account is from the US or UK, your VPN must be set to that country before you even open the app. Otherwise, the platform will lock the account for "suspicious activity."</p>
@@ -155,7 +151,6 @@ function SocialsContent() {
               </li>
             </ol>
 
-            {/* YOUTUBE VIDEO PLACEHOLDER */}
             <div className="pt-4 border-t border-slate-800 mt-4">
               <p className="font-medium text-white mb-2 flex items-center gap-2">
                 <Play className="h-5 w-5 text-red-500" /> Watch the Video Tutorial
@@ -169,20 +164,18 @@ function SocialsContent() {
                 Click here to watch how to log in fACEBOOK with 2FA
               </a>
             </div>
-
           </div>
         )}
       </div>
 
-      {/* PLATFORM FILTER BUTTONS */}
       <div className="flex flex-wrap gap-2">
         {PLATFORMS.map((p) => (
           <Button
             key={p.id}
             onClick={() => setActivePlatform(p.id)}
             className={`rounded-full px-5 py-1.5 h-auto text-sm ${
-              activePlatform === p.id 
-                ? 'bg-blue-600 text-white' 
+              activePlatform === p.id
+                ? 'bg-blue-600 text-white'
                 : 'bg-slate-900 border border-slate-700 text-slate-300 hover:bg-slate-800'
             }`}
           >
@@ -191,7 +184,6 @@ function SocialsContent() {
         ))}
       </div>
 
-      {/* SEARCH BAR */}
       <div className="relative">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
         <Input
@@ -202,7 +194,6 @@ function SocialsContent() {
         />
       </div>
 
-      {/* PRODUCT GRID */}
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} className="h-48 rounded-xl bg-slate-800" />)}
@@ -224,16 +215,16 @@ function SocialsContent() {
                   </span>
                   <span className="text-xs text-slate-500">{log.stock_count} in stock</span>
                 </div>
-                
+
                 <h3 className="text-sm font-bold text-white mb-4 leading-snug flex-1">
                   {log.title}
                 </h3>
-                
+
                 <div className="flex items-center justify-between mt-auto pt-4 border-t border-slate-800">
                   <div className="text-xl font-bold text-white">
-                    ₦{(log.price_cents / 100).toLocaleString()}
+                    {formatMoney(log.price_cents, currency)}
                   </div>
-                  <Button 
+                  <Button
                     onClick={() => handleBuyClick(log)}
                     className="bg-white text-black hover:bg-slate-200 font-semibold"
                   >
@@ -246,32 +237,30 @@ function SocialsContent() {
         </div>
       )}
 
-      {/* CROSS-LINKS AT THE BOTTOM */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-8 border-t border-slate-800">
         <Link href="/dashboard/rent" className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-blue-500 transition-colors flex items-center gap-3">
-           <div className="p-2 bg-blue-950 rounded-full text-blue-500"><LinkIcon className="h-5 w-5" /></div>
-           <div>
-             <p className="text-white font-semibold text-sm">Need a number?</p>
-             <p className="text-xs text-slate-400">Rent OTP Numbers</p>
-           </div>
+          <div className="p-2 bg-blue-950 rounded-full text-blue-500"><LinkIcon className="h-5 w-5" /></div>
+          <div>
+            <p className="text-white font-semibold text-sm">Need a number?</p>
+            <p className="text-xs text-slate-400">Rent OTP Numbers</p>
+          </div>
         </Link>
         <Link href="/dashboard/vpn" className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-green-500 transition-colors flex items-center gap-3">
-           <div className="p-2 bg-green-950 rounded-full text-green-500"><LinkIcon className="h-5 w-5" /></div>
-           <div>
-             <p className="text-white font-semibold text-sm">Need a VPN?</p>
-             <p className="text-xs text-slate-400">Buy VPN Logs</p>
-           </div>
+          <div className="p-2 bg-green-950 rounded-full text-green-500"><LinkIcon className="h-5 w-5" /></div>
+          <div>
+            <p className="text-white font-semibold text-sm">Need a VPN?</p>
+            <p className="text-xs text-slate-400">Buy VPN Logs</p>
+          </div>
         </Link>
         <Link href="/dashboard/boost" className="bg-slate-900 p-4 rounded-xl border border-slate-800 hover:border-amber-500 transition-colors flex items-center gap-3">
-           <div className="p-2 bg-amber-950 rounded-full text-amber-500"><LinkIcon className="h-5 w-5" /></div>
-           <div>
-             <p className="text-white font-semibold text-sm">Need followers?</p>
-             <p className="text-xs text-slate-400">Boost Your Account</p>
-           </div>
+          <div className="p-2 bg-amber-950 rounded-full text-amber-500"><LinkIcon className="h-5 w-5" /></div>
+          <div>
+            <p className="text-white font-semibold text-sm">Need followers?</p>
+            <p className="text-xs text-slate-400">Boost Your Account</p>
+          </div>
         </Link>
       </div>
 
-      {/* PURCHASE DIALOG */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="bg-slate-900 border-slate-800 text-white">
           <DialogHeader>
@@ -280,11 +269,11 @@ function SocialsContent() {
               Your login details will be delivered to your preferred email 📩or WhatsApp 📲 in the next 1–10 minutes. Where would you like us to send it?
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedLog && (
             <div className="bg-slate-950 p-4 rounded-lg my-2 border border-slate-800 flex justify-between items-center">
-               <span className="font-semibold text-white text-sm line-clamp-2">{selectedLog.title}</span>
-               <span className="font-bold text-green-500 whitespace-nowrap ml-2">₦{(selectedLog.price_cents / 100).toLocaleString()}</span>
+              <span className="font-semibold text-white text-sm line-clamp-2">{selectedLog.title}</span>
+              <span className="font-bold text-green-500 whitespace-nowrap ml-2">{formatMoney(selectedLog.price_cents, currency)}</span>
             </div>
           )}
 
@@ -316,7 +305,7 @@ function SocialsContent() {
                 Cancel
               </Button>
               <Button type="submit" disabled={buyMutation.isPending} className="bg-blue-600 hover:bg-blue-700 text-white">
-                {buyMutation.isPending ? 'Processing...' : 'Pay with Wallet'}
+                {buyMutation.isPending ? 'Processing...' : `Pay ${selectedLog ? formatMoney(selectedLog.price_cents, currency) : ''}`}
               </Button>
             </DialogFooter>
           </form>

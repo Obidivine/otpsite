@@ -103,7 +103,7 @@ export function useTopupInit() {
   });
 }
 
-export function useTopupCheckout() {
+/* export function useTopupCheckout() {
   return useMutation({
     mutationFn: async ({ txRef }: { txRef: string }) => {
       const { data } = await api.post<{
@@ -128,7 +128,7 @@ export function usePaystackInit() {
       return data;
     },
   });
-}
+} */
 
 export function useCancelSession() {
   const queryClient = useQueryClient();
@@ -396,6 +396,69 @@ export function useCreateGiftOrder() {
       queryClient.invalidateQueries({ queryKey: ['balance'] });
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['gift_orders'] });
+    },
+  });
+}
+
+export function useSettings() {
+  return useQuery({
+    queryKey: ['settings'],
+    queryFn: async () => {
+      const { data } = await api.get('/api/v1/settings');
+      return data;
+    },
+  });
+}
+
+export function useSwitchCurrency() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (currency: 'NGN' | 'USD' | 'EUR') => {
+      const { data } = await api.post('/api/v1/settings/currency', { currency });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['settings'] });
+      queryClient.invalidateQueries({ queryKey: ['balance'] });
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (payload: { currentPassword: string; newPassword: string }) => {
+      const { data } = await api.post('/api/v1/settings/password', payload);
+      return data;
+    },
+  });
+}
+
+export function usePaymentMethods(currency: string) {
+  return useQuery({
+    queryKey: ['payment_methods', currency],
+    queryFn: async () => {
+      const { data } = await api.get(`/api/v1/wallet/payment-methods?currency=${currency}`);
+      return data;
+    },
+    enabled: !!currency,
+  });
+}
+
+export function useInitTopup() {
+  return useMutation({
+    mutationFn: async (payload: { provider: string; amountMinor: number }) => {
+      const { data } = await api.post('/api/v1/wallet/topup/init', payload);
+      return data as { success: boolean; txRef: string; provider: string; currency: string; redirectUrl: string };
+    },
+  });
+}
+
+export function useRecheckTopup() {
+  return useMutation({
+    mutationFn: async (txRef: string) => {
+      const { data } = await api.post('/api/v1/wallet/topup/recheck', { txRef });
+      return data;
     },
   });
 }

@@ -1,25 +1,26 @@
-// src/routes/session.routes.js
 const express = require('express');
 const router = express.Router();
-const db = require('../config/db'); 
+const db = require('../config/db');
 const telecomService = require('../services/telecom.service');
 const sessionStore = require('../store/sessionStore');
 const billingService = require('../services/billing.service');
 const catalogService = require('../services/catalog.service');
+const pricing = require('../services/pricing.service');
 const authenticateToken = require('../middleware/auth.middleware');
 const { rentLimiter } = require('../middleware/ratelimit.middleware');
 const schedulerService = require('../services/scheduler.service');
 
-// POST /api/v1/sessions/rent
 router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
   const { country = 'US', service } = req.body;
   const userId = req.user.id;
 
   if (!service) return res.status(400).json({ error: 'service is required.' });
 
+  const userCurrency = await pricing.getUserCurrency(userId);
+
   let costCents;
   try {
-    costCents = await catalogService.getPriceForService(country, service);
+    costCents = await catalogService.getPriceForService(country, service, userCurrency);
   } catch (err) {
     return res.status(500).json({ error: 'Failed to look up pricing.' });
   }
@@ -30,18 +31,17 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
 
   let holdData = null;
   try {
-    // 🛡️ SECURITY CHECK 1: Ensure user doesn't have an active session
     const activeSessionCheck = await db.query(
       "SELECT id FROM public.sessions WHERE user_id = $1 AND status = 'ACTIVE' AND expires_at > NOW()",
       [userId]
     );
     if (activeSessionCheck.rows.length > 0) {
-      return res.status(400).json({ 
-        error: 'You already have an active session. Please wait for it to complete or expire before renting a new number.' 
+      return res.status(400).json({
+        error: 'You already have an active session. Please wait for it to complete or expire before renting a new number.'
       });
     }
 
-    holdData = await billingService.holdRentalFunds(userId, costCents);
+    holdData = await billingService.holdRentalFunds(userId, costCents, userCurrency);
 
     let sessionData;
     let purchased = null;
@@ -54,6 +54,7 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
         userId,
         service,
         costCents,
+        currency: userCurrency,
         provider: 'smspool',
         providerOrderId: purchased.orderId,
         subaccountSid: null,
@@ -66,25 +67,26 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
 
       await sessionStore.createSession(sessionData);
 
-      // --- REFERRAL PAYOUT LOGIC ---
       try {
         const userRes = await db.query('SELECT referred_by, has_claimed_referral FROM public.users WHERE id = $1', [userId]);
         const user = userRes.rows[0];
 
         if (user && user.referred_by && !user.has_claimed_referral) {
-          await db.query('UPDATE public.users SET balance_cents = balance_cents + 100000 WHERE id = $1', [user.referred_by]);
+          const referrerRes = await db.query('SELECT wallet_currency FROM public.users WHERE id = $1', [user.referred_by]);
+          const referrerCurrency = (referrerRes.rows[0]?.wallet_currency || 'NGN').toUpperCase();
+          const bonusCents = referrerCurrency === 'NGN' ? 100000 : Math.round((100000 / 100 / await require('../services/fx.service').getRate(referrerCurrency)) * 100);
+
+          await db.query('UPDATE public.users SET balance_cents = balance_cents + $1 WHERE id = $2', [bonusCents, user.referred_by]);
           await db.query('UPDATE public.users SET has_claimed_referral = TRUE WHERE id = $1', [userId]);
           await db.query(
-            `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-             VALUES ($1, 100000, 'DEPOSIT', 'ref_' || $2, 'COMPLETED', 'Referral Bonus (₦1,000)')`,
-            [user.referred_by, userId]
+            `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes, currency)
+             VALUES ($1, $2, 'DEPOSIT', 'ref_' || $3, 'COMPLETED', 'Referral Bonus', $4)`,
+            [user.referred_by, bonusCents, userId, referrerCurrency]
           );
-          console.log(`[REFERRAL SUCCESS] Credited ₦1,000 to user ${user.referred_by} for referring ${userId}`);
         }
       } catch (refErr) {
         console.error('[REFERRAL PAYOUT ERROR]:', refErr.message);
       }
-      // --- END REFERRAL PAYOUT ---
 
       try {
         await schedulerService.scheduleSessionExpiry(sessionData.id, sessionData.phoneNumber);
@@ -99,7 +101,7 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
         try { await telecomService.cancelOrder(purchased.orderId, 'smspool'); } catch (cancelErr) {}
       }
 
-      await billingService.compensateFailedRental(userId, holdData.holdReference, costCents, provisioningError.message);
+      await billingService.compensateFailedRental(userId, holdData.holdReference, costCents, provisioningError.message, userCurrency);
 
       return res.status(502).json({
         error: 'Failed to provision phone number. Your funds have been refunded.',
@@ -113,6 +115,7 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
       phoneNumber: sessionData.phoneNumber,
       service: sessionData.service,
       costCents: sessionData.costCents,
+      currency: userCurrency,
       expiresAt: sessionData.expiresAt,
     });
 
@@ -123,7 +126,6 @@ router.post('/rent', authenticateToken, rentLimiter, async (req, res) => {
   }
 });
 
-// GET /api/v1/sessions
 router.get('/', authenticateToken, async (req, res) => {
   try {
     const sessions = await sessionStore.getUserSessions(req.user.id);
@@ -133,7 +135,6 @@ router.get('/', authenticateToken, async (req, res) => {
   }
 });
 
-// GET /api/v1/sessions/:phoneNumber
 router.get('/:phoneNumber', authenticateToken, async (req, res) => {
   try {
     const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
@@ -141,13 +142,10 @@ router.get('/:phoneNumber', authenticateToken, async (req, res) => {
     if (!session) return res.status(404).json({ error: 'Session not found.' });
     if (String(session.userId) !== String(req.user.id)) return res.status(403).json({ error: 'Forbidden: You do not own this session.' });
 
-    // 🛡️ ADDED: Check if user already rated this session
     let hasRated = false;
     if (session.status === 'COMPLETED') {
       const reviewCheck = await db.query('SELECT id FROM public.reviews WHERE session_id = $1', [session.id]);
-      if (reviewCheck.rows.length > 0) {
-        hasRated = true;
-      }
+      if (reviewCheck.rows.length > 0) hasRated = true;
     }
 
     if (session.status === 'EXPIRED' || session.status === 'COMPLETED' || session.status === 'CANCELLED') {
@@ -165,7 +163,7 @@ router.get('/:phoneNumber', authenticateToken, async (req, res) => {
           });
           session.status = 'COMPLETED';
           session.otp = { code: pollResult.code, sender: pollResult.sender, rawText: pollResult.rawText, receivedAt: pollResult.receivedAt };
-          return res.status(200).json({ ...session, hasRated: false }); // Freshly completed, definitely not rated
+          return res.status(200).json({ ...session, hasRated: false });
         }
       } catch (pollError) {}
     }
@@ -188,7 +186,6 @@ router.get('/:phoneNumber', authenticateToken, async (req, res) => {
   }
 });
 
-// POST /api/v1/sessions/:phoneNumber/cancel
 router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
   try {
     const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
@@ -196,7 +193,6 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
     if (String(session.userId) !== String(req.user.id)) return res.status(403).json({ error: 'Forbidden.' });
     if (session.status !== 'ACTIVE') return res.status(400).json({ error: `Cannot cancel a session that is ${session.status}.` });
 
-    // 🛡️ SECURITY CHECK 2: Ensure no OTP has been received
     if (session.otp && session.otp.code) {
       return res.status(400).json({ error: 'Cannot cancel: You have already received the OTP code.' });
     }
@@ -205,7 +201,7 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
     if (timeElapsed < 3 * 60 * 1000) return res.status(400).json({ error: 'You must wait 3 minutes before cancelling.' });
 
     if (session.providerOrderId) {
-      try { await telecomService.cancelOrder(session.providerOrderId, session.provider); } 
+      try { await telecomService.cancelOrder(session.providerOrderId, session.provider); }
       catch (cancelErr) { return res.status(502).json({ error: 'Failed to cancel with provider.' }); }
     }
 
@@ -219,7 +215,6 @@ router.post('/:phoneNumber/cancel', authenticateToken, async (req, res) => {
   }
 });
 
-// POST /api/v1/sessions/:phoneNumber/resend
 router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
   try {
     const session = await sessionStore.getSessionByPhone(req.params.phoneNumber);
@@ -228,9 +223,9 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
     if (String(session.userId) !== String(req.user.id)) {
       return res.status(403).json({ error: 'Forbidden.' });
     }
-    
+
     if (session.status === 'ACTIVE') {
-       return res.status(400).json({ error: 'This number is currently active.' });
+      return res.status(400).json({ error: 'This number is currently active.' });
     }
 
     const hoursSinceCreation = (Date.now() - session.createdAt) / (1000 * 60 * 60);
@@ -238,15 +233,18 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
       return res.status(400).json({ error: 'This number is too old to reactivate. Please rent a new one.' });
     }
 
-    const reactivationFee = session.costCents; 
-    
+    const reactivationFee = session.costCents;
+    const sessCurrency = (session.currency || 'NGN').toUpperCase();
+
     const userRes = await db.query('SELECT balance_cents FROM public.users WHERE id = $1', [req.user.id]);
     if (userRes.rows[0].balance_cents < reactivationFee) {
-       return res.status(400).json({ error: `Insufficient balance. You need ₦${(reactivationFee/100).toLocaleString()} to reactivate.` });
+      return res.status(400).json({
+        error: `Insufficient balance. You need ${pricing.formatMinor(reactivationFee, sessCurrency)} to reactivate.`
+      });
     }
 
     await db.query('UPDATE public.users SET balance_cents = balance_cents - $1 WHERE id = $2', [reactivationFee, req.user.id]);
-    
+
     try {
       await telecomService.getProvider('smspool').reactivateOrder(session.providerOrderId);
     } catch (smsPoolErr) {
@@ -255,9 +253,9 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
     }
 
     await db.query(
-      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-       VALUES ($1, $2, 'CHARGE', 'resend_' || $3, 'COMPLETED', 'Number Reactivation Fee')`,
-      [req.user.id, -reactivationFee, session.id]
+      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes, currency)
+       VALUES ($1, $2, 'CHARGE', 'resend_' || $3, 'COMPLETED', 'Number Reactivation Fee', $4)`,
+      [req.user.id, -reactivationFee, session.id, sessCurrency]
     );
 
     const newExpiresAt = Date.now() + 15 * 60 * 1000;
@@ -266,8 +264,8 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
       [newExpiresAt, session.id]
     );
 
-    return res.status(200).json({ 
-      success: true, 
+    return res.status(200).json({
+      success: true,
       message: 'Number reactivated! Check the session page for your new OTP.',
       phoneNumber: session.phoneNumber
     });
@@ -278,7 +276,6 @@ router.post('/:phoneNumber/resend', authenticateToken, async (req, res) => {
   }
 });
 
-// POST /api/v1/sessions/:phoneNumber/rate
 router.post('/:phoneNumber/rate', authenticateToken, async (req, res) => {
   const { rating } = req.body;
   const userId = req.user.id;

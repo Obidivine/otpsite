@@ -1,27 +1,29 @@
-// frontend/app/dashboard/vpn/page.tsx
 'use client';
 
 import { useState, Suspense } from 'react';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { useProducts, useBuyProduct, useBalance } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Shield, Search, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Shield, Search, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 
-const BRANDS = ['All', 'NordVPN', 'ExpressVPN', 'PIA VPN', 'Avast VPN', 'HMA VPN', 'PROXY' ];
+const BRANDS = ['All', 'NordVPN', 'ExpressVPN', 'PIA VPN', 'Avast VPN', 'HMA VPN', 'PROXY'];
 const DURATIONS = [
-  'All', 
-  '7 Days', 
-  'Days to 1 Month', 
-  '1 Month to 3 Months', 
-  '3 Months to 6 Months', 
+  'All',
+  '7 Days',
+  'Days to 1 Month',
+  '1 Month to 3 Months',
+  '3 Months to 6 Months',
   '1 Year + Upward'
 ];
+
 export default function VpnPage() {
   return (
     <ProtectedRoute>
@@ -36,6 +38,8 @@ function VpnContent() {
   const { data: productData, isLoading } = useProducts('VPN');
   const { data: balanceData } = useBalance();
   const buyMutation = useBuyProduct();
+  const user = useAuthStore((s) => s.user);
+  const currency = (productData?.currency || user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
 
   const [selectedBrand, setSelectedBrand] = useState('All');
   const [selectedDuration, setSelectedDuration] = useState('All');
@@ -49,7 +53,6 @@ function VpnContent() {
   const balanceCents = balanceData?.balanceCents ?? 0;
   const products = productData?.products ?? [];
 
-  // Filter Logic
   const filteredProducts = products.filter((p: any) => {
     const matchBrand = selectedBrand === 'All' || p.brand === selectedBrand;
     const matchDuration = selectedDuration === 'All' || p.duration === selectedDuration;
@@ -59,7 +62,7 @@ function VpnContent() {
 
   function handleBuyClick(product: any) {
     if (balanceCents < product.price_cents) {
-      toast.error(`Insufficient balance. You need ₦${(product.price_cents / 100).toLocaleString()}.`);
+      toast.error(`Insufficient balance. You need ${formatMoney(product.price_cents, currency)}.`);
       return;
     }
     setSelectedProduct(product);
@@ -87,7 +90,6 @@ function VpnContent() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* HEADER */}
       <div>
         <h1 className="text-3xl font-black text-white tracking-tight flex items-center gap-2">
           <Shield className="h-8 w-8 text-green-500" />
@@ -96,7 +98,6 @@ function VpnContent() {
         <p className="text-slate-400 mt-1">Secure your internet traffic with premium VPN logs.</p>
       </div>
 
-      {/* FILTERS */}
       <div className="flex flex-col lg:flex-row gap-4 bg-slate-900 p-4 rounded-xl border border-slate-800">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -107,7 +108,7 @@ function VpnContent() {
             className="pl-9 bg-slate-950 border-slate-700 text-white placeholder:text-slate-500"
           />
         </div>
-        
+
         <div className="flex gap-4 flex-col sm:flex-row">
           <div className="relative">
             <select
@@ -133,7 +134,6 @@ function VpnContent() {
         </div>
       </div>
 
-      {/* PRODUCT GRID */}
       {isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[1, 2, 3, 4, 5, 6].map(i => <Skeleton key={i} className="h-48 rounded-xl bg-slate-800" />)}
@@ -154,13 +154,13 @@ function VpnContent() {
                     <Shield className="h-6 w-6 text-green-500" />
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold text-white">₦{(product.price_cents / 100).toLocaleString()}</div>
+                    <div className="text-2xl font-bold text-white">{formatMoney(product.price_cents, currency)}</div>
                     <div className="text-xs text-slate-500">{product.duration}</div>
                   </div>
                 </div>
                 <h3 className="text-lg font-bold text-white mb-1">{product.name}</h3>
                 <p className="text-sm text-slate-400 mb-6">{product.description}</p>
-                <Button 
+                <Button
                   onClick={() => handleBuyClick(product)}
                   className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold"
                 >
@@ -172,7 +172,6 @@ function VpnContent() {
         </div>
       )}
 
-      {/* PURCHASE DIALOG */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="bg-slate-900 border-slate-800 text-white">
           <DialogHeader>
@@ -181,11 +180,11 @@ function VpnContent() {
               Your VPN login will be delivered to your preferred email or WhatsApp in the next 1–10 minutes. Where would you like us to send it?
             </DialogDescription>
           </DialogHeader>
-          
+
           {selectedProduct && (
             <div className="bg-slate-950 p-4 rounded-lg my-2 border border-slate-800 flex justify-between items-center">
-               <span className="font-semibold text-white">{selectedProduct.name}</span>
-               <span className="font-bold text-green-500">₦{(selectedProduct.price_cents / 100).toLocaleString()}</span>
+              <span className="font-semibold text-white">{selectedProduct.name}</span>
+              <span className="font-bold text-green-500">{formatMoney(selectedProduct.price_cents, currency)}</span>
             </div>
           )}
 
@@ -217,7 +216,7 @@ function VpnContent() {
                 Cancel
               </Button>
               <Button type="submit" disabled={buyMutation.isPending} className="bg-green-600 hover:bg-green-700 text-white">
-                {buyMutation.isPending ? 'Processing...' : 'Pay with Wallet'}
+                {buyMutation.isPending ? 'Processing...' : `Pay ${selectedProduct ? formatMoney(selectedProduct.price_cents, currency) : ''}`}
               </Button>
             </DialogFooter>
           </form>

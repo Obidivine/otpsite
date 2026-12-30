@@ -7,12 +7,14 @@ import { useRouter } from 'next/navigation';
 import { ServiceSelector } from '@/components/ServiceSelector';
 import { CountryCard } from '@/components/CountryCard';
 import { useCatalog, useRentNumber, useBalance } from '@/lib/queries';
+import { useAuthStore } from '@/lib/store';
+import { formatMoney } from '@/lib/currency';
 import type { CatalogItem } from '@/types/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/EmptyState';
-import { Package, Search, HelpCircle, ArrowUpDown, ChevronDown, TrendingUp, ShieldAlert, AlertCircle } from 'lucide-react';
+import { Search, HelpCircle, ArrowUpDown, ChevronDown, TrendingUp, ShieldAlert, AlertCircle } from 'lucide-react';
 
 export default function RentPage() {
   return (
@@ -24,11 +26,15 @@ export default function RentPage() {
 
 function RentContent() {
   const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const currency = (user?.wallet_currency || 'NGN') as 'NGN' | 'USD' | 'EUR';
+
   const [service, setService] = useState<string>('whatsapp');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('default'); // Added Sort State
+  const [sortBy, setSortBy] = useState('default');
   const [error, setError] = useState<string | null>(null);
   const [rentingCountry, setRentingCountry] = useState<string | null>(null);
+  const [isTipsOpen, setIsTipsOpen] = useState(false);
 
   const { data: catalogData, isLoading } = useCatalog(service);
   const { data: balanceData } = useBalance();
@@ -36,11 +42,9 @@ function RentContent() {
 
   const catalog = catalogData?.catalog ?? [];
   const balanceCents = balanceData?.balanceCents ?? 0;
-  const [isTipsOpen, setIsTipsOpen] = useState(false);
 
-  // Filter AND Sort catalog
   const filteredCatalog = catalog
-    .filter((item) => 
+    .filter((item) =>
       item.country_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       item.country_code.toLowerCase().includes(searchQuery.toLowerCase())
     )
@@ -48,14 +52,14 @@ function RentContent() {
       if (sortBy === 'price') return a.price_cents - b.price_cents;
       if (sortBy === 'alphabetical') return a.country_name.localeCompare(b.country_name);
       if (sortBy === 'success') return Number(b.success_rate) - Number(a.success_rate);
-      return 0; // Default (Priority/Backend order)
+      return 0;
     });
 
   async function handleRent(item: CatalogItem) {
     setError(null);
     if (balanceCents < item.price_cents) {
-      toast.error(`Insufficient balance. Top up your wallet to continue.`, {
-        description: `You need ₦${(item.price_cents / 100).toLocaleString('en-NG')} but have ₦${(balanceCents / 100).toLocaleString('en-NG')}.`,
+      toast.error('Insufficient balance. Top up your wallet to continue.', {
+        description: `You need ${formatMoney(item.price_cents, currency)} but have ${formatMoney(balanceCents, currency)}.`,
         action: { label: 'Top Up', onClick: () => router.push('/dashboard/wallet') },
       });
       return;
@@ -87,10 +91,8 @@ function RentContent() {
         </CardContent>
       </Card>
 
-      {/* WARNING BOX */}
-            {/* FOLDABLE TIPS & INFO BOX */}
       <div className="bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all">
-        <button 
+        <button
           onClick={() => setIsTipsOpen(!isTipsOpen)}
           className="w-full flex items-center justify-between p-4 text-left hover:bg-slate-800/50 transition-colors"
         >
@@ -100,11 +102,9 @@ function RentContent() {
           </div>
           <ChevronDown className={`h-5 w-5 text-slate-400 transition-transform ${isTipsOpen ? 'rotate-180' : ''}`} />
         </button>
-        
+
         {isTipsOpen && (
           <div className="px-4 pb-4 pt-0 border-t border-slate-800 text-sm">
-            
-            {/* TIP 1: VPN & UPDATES */}
             <div className="flex gap-3 mt-4">
               <AlertCircle className="h-5 w-5 text-blue-500 shrink-0 mt-0.5" />
               <div>
@@ -115,7 +115,6 @@ function RentContent() {
               </div>
             </div>
 
-            {/* TIP 2: SUCCESS RATES */}
             <div className="flex gap-3 mt-4">
               <TrendingUp className="h-5 w-5 text-green-500 shrink-0 mt-0.5" />
               <div>
@@ -129,7 +128,6 @@ function RentContent() {
               </div>
             </div>
 
-            {/* TIP 3: REFUND POLICY */}
             <div className="flex gap-3 mt-4 bg-red-950/30 p-3 rounded-md border border-red-900/50">
               <ShieldAlert className="h-5 w-5 text-red-500 shrink-0 mt-0.5" />
               <div>
@@ -139,11 +137,9 @@ function RentContent() {
                 </p>
               </div>
             </div>
-
           </div>
         )}
       </div>
-      {/* END OF WARNING BOX */}
 
       {error && (
         <div className="text-sm text-red-400 bg-red-950/50 border border-red-900 rounded-md p-4 flex justify-between">
@@ -153,9 +149,7 @@ function RentContent() {
       )}
 
       <div>
-        {/* HEADER, SEARCH, SORT & HELP */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-4 gap-4">
-          
           <div className="flex items-center justify-between w-full lg:w-auto">
             <h2 className="text-xl font-semibold text-white">
               Countries — {service.charAt(0).toUpperCase() + service.slice(1)}
@@ -166,7 +160,6 @@ function RentContent() {
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
-            {/* SEARCH */}
             <div className="relative w-full sm:w-56">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
@@ -178,7 +171,6 @@ function RentContent() {
               />
             </div>
 
-            {/* SORT */}
             <div className="relative w-full sm:w-auto">
               <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
               <select
@@ -191,12 +183,9 @@ function RentContent() {
                 <option value="alphabetical">A - Z</option>
                 <option value="success">Best Success Rate</option>
               </select>
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">
-                ▼
-              </div>
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</div>
             </div>
 
-            {/* DESKTOP HELP LINK */}
             <Link href="/dashboard/help" className="hidden lg:flex text-sm font-medium text-blue-400 hover:text-blue-300 items-center gap-1 transition-colors ml-2">
               <HelpCircle className="h-4 w-4" /> Need Help?
             </Link>
@@ -208,19 +197,20 @@ function RentContent() {
             {[1, 2, 3, 4, 5, 6].map((i) => <Skeleton key={i} className="h-48 rounded-xl bg-slate-800" />)}
           </div>
         ) : filteredCatalog.length === 0 ? (
-          <EmptyState 
-            icon={Search} 
-            title="No countries found" 
-            description={searchQuery ? `No results for "${searchQuery}". Try a different search.` : `We don't have any numbers for ${service} right now.`} 
+          <EmptyState
+            icon={Search}
+            title="No countries found"
+            description={searchQuery ? `No results for "${searchQuery}". Try a different search.` : `We don't have any numbers for ${service} right now.`}
           />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredCatalog.map((item) => (
-              <CountryCard 
-                key={item.country_code} 
-                item={item} 
-                onRent={handleRent} 
-                isRenting={rentingCountry === item.country_code} 
+              <CountryCard
+                key={item.country_code}
+                item={item}
+                onRent={handleRent}
+                isRenting={rentingCountry === item.country_code}
+                currency={currency}
               />
             ))}
           </div>

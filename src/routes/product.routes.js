@@ -1,19 +1,19 @@
-// src/routes/product.routes.js
 const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 const authenticateToken = require('../middleware/auth.middleware');
 const { sendAdminAlert } = require('../services/telegram.service');
+const pricing = require('../services/pricing.service');
 const { Resend } = require('resend');
 
-// Resend client for order confirmation emails
 const resend = new Resend(process.env.RESEND_API_KEY);
 const EMAIL_FROM = process.env.EMAIL_FROM || 'OTP360 Support <onboarding@resend.dev>';
 
-// GET /api/v1/products
 router.get('/', authenticateToken, async (req, res) => {
   try {
     const { category } = req.query;
+    const currency = await pricing.getUserCurrency(req.user.id);
+
     let query = 'SELECT * FROM public.products WHERE is_available = TRUE';
     let values = [];
 
@@ -25,13 +25,30 @@ router.get('/', authenticateToken, async (req, res) => {
     query += ' ORDER BY price_cents ASC';
     const { rows } = await db.query(query, values);
 
-    return res.status(200).json({ success: true, products: rows });
+    const products = [];
+    for (const p of rows) {
+      const resolved = await pricing.getPrice(
+        { price_cents: p.price_cents, prices: p.prices },
+        currency
+      );
+      products.push({
+        ...p,
+        price_cents: resolved.amountCents,
+        prices: {
+          NGN: parseInt(p.price_cents, 10),
+          ...(p.prices || {}),
+        },
+        currency,
+      });
+    }
+
+    return res.status(200).json({ success: true, products, currency });
   } catch (err) {
+    console.error('[PRODUCTS FETCH ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to fetch products.' });
   }
 });
 
-// POST /api/v1/products/buy
 router.post('/buy', authenticateToken, async (req, res) => {
   const { productId, deliveryEmail, deliveryWhatsapp } = req.body;
   const userId = req.user.id;
@@ -47,26 +64,30 @@ router.post('/buy', authenticateToken, async (req, res) => {
     if (productRes.rows.length === 0) throw new Error('Product is no longer available.');
 
     const product = productRes.rows[0];
-    // FIX 1: pg returns BIGINT as string — force both sides to numbers
-    const priceCents = parseInt(product.price_cents, 10);
 
-    // Also fetch the user's email so we can send the confirmation email
     const userRes = await client.query(
-      'SELECT balance_cents, email FROM public.users WHERE id = $1 FOR UPDATE',
+      'SELECT balance_cents, email, wallet_currency FROM public.users WHERE id = $1 FOR UPDATE',
       [userId]
     );
     if (userRes.rows.length === 0) throw new Error('User account not found.');
 
     const balanceCents = parseInt(userRes.rows[0].balance_cents, 10);
     const userEmail = userRes.rows[0].email;
+    const userCurrency = (userRes.rows[0].wallet_currency || 'NGN').toUpperCase();
+
+    const resolved = await pricing.getPrice(
+      { price_cents: product.price_cents, prices: product.prices },
+      userCurrency
+    );
+    const priceCents = resolved.amountCents;
 
     if (balanceCents < priceCents) {
       await client.query('ROLLBACK');
       return res.status(400).json({
         error: 'Insufficient wallet balance.',
         debug: {
-          required_ngn: (priceCents / 100).toLocaleString(),
-          available_ngn: (balanceCents / 100).toLocaleString(),
+          required: pricing.formatMinor(priceCents, userCurrency),
+          available: pricing.formatMinor(balanceCents, userCurrency),
         },
       });
     }
@@ -76,30 +97,28 @@ router.post('/buy', authenticateToken, async (req, res) => {
       [priceCents, userId]
     );
 
-    // FIX 2: unique reference per purchase
     const reference = `prod_${productId}_${userId}_${Date.now()}`;
 
     await client.query(
-      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes)
-       VALUES ($1, $2, 'PURCHASE', $3, 'COMPLETED', $4)`,
-      [userId, -priceCents, reference, `Purchase: ${product.name}`]
+      `INSERT INTO public.transactions (user_id, amount_cents, type, reference, status, notes, currency)
+       VALUES ($1, $2, 'PURCHASE', $3, 'COMPLETED', $4, $5)`,
+      [userId, -priceCents, reference, `Purchase: ${product.name}`, userCurrency]
     );
 
     await client.query(
-      `INSERT INTO public.orders (user_id, item_id, delivery_email, delivery_whatsapp)
-       VALUES ($1, $2, $3, $4)`,
-      [userId, productId, deliveryEmail, deliveryWhatsapp || null]
+      `INSERT INTO public.orders (user_id, item_id, delivery_email, delivery_whatsapp, currency)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [userId, productId, deliveryEmail, deliveryWhatsapp || null, userCurrency]
     );
 
     await client.query('COMMIT');
 
+    const amountDisplay = pricing.formatMinor(priceCents, userCurrency);
+
     sendAdminAlert(
-      `🛒 <b>NEW PRODUCT ORDER!</b>\n\nItem: ${product.name}\nAmount: ₦${(priceCents / 100).toLocaleString()}\nEmail: ${deliveryEmail}\nWhatsApp: ${deliveryWhatsapp || 'None'}\n\nPlease deliver manually.`
-    );
+      `🛒 <b>NEW PRODUCT ORDER!</b>\n\nItem: ${product.name}\nAmount: ${amountDisplay} (${userCurrency})\nEmail: ${deliveryEmail}\nWhatsApp: ${deliveryWhatsapp || 'None'}\n\nPlease deliver manually.`
+    ).catch(() => {});
 
-    const amountNgn = (priceCents / 100).toLocaleString();
-
-    // Fire-and-forget order confirmation email to the buyer
     resend.emails
       .send({
         from: EMAIL_FROM,
@@ -117,7 +136,7 @@ router.post('/buy', authenticateToken, async (req, res) => {
               </tr>
               <tr>
                 <td style="padding:12px 16px; color:#94a3b8;">Amount</td>
-                <td style="padding:12px 16px; color:#22c55e; font-weight:bold;">₦${amountNgn}</td>
+                <td style="padding:12px 16px; color:#22c55e; font-weight:bold;">${amountDisplay}</td>
               </tr>
               <tr>
                 <td style="padding:12px 16px; color:#94a3b8;">Delivery to</td>
@@ -136,7 +155,7 @@ router.post('/buy', authenticateToken, async (req, res) => {
             <p style="font-size:12px; color:#64748b; margin-top:24px;">— OTP360 Support</p>
           </div>
         `,
-        text: `Your order has been received and shall be delivered to you in 5-15 mins.\n\nItem: ${product.name}\nAmount: ₦${amountNgn}\nDelivery to:\nEmail: ${deliveryEmail}\nWhatsApp contact: ${deliveryWhatsapp || 'Not provided'}`,
+        text: `Your order has been received and shall be delivered to you in 5-15 mins.\n\nItem: ${product.name}\nAmount: ${amountDisplay}\nDelivery to:\nEmail: ${deliveryEmail}\nWhatsApp contact: ${deliveryWhatsapp || 'Not provided'}`,
       })
       .catch((emailErr) => {
         console.error('[ORDER RECEIVED EMAIL ERROR]:', emailErr.message);
@@ -145,6 +164,7 @@ router.post('/buy', authenticateToken, async (req, res) => {
     return res.status(200).json({
       success: true,
       message: 'Order placed! Check your email/WhatsApp shortly.',
+      currency: userCurrency,
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -155,7 +175,6 @@ router.post('/buy', authenticateToken, async (req, res) => {
   }
 });
 
-// POST /api/v1/products/custom-request
 router.post('/custom-request', authenticateToken, async (req, res) => {
   const { type, platform, details, whatsappNumber } = req.body;
   const userId = req.user.id;
@@ -173,7 +192,7 @@ router.post('/custom-request', authenticateToken, async (req, res) => {
 
     sendAdminAlert(
       `📩 <b>NEW CUSTOM REQUEST</b>\n\nType: ${type}\nPlatform: ${platform || 'N/A'}\nDetails: ${details || 'N/A'}\nWhatsApp: ${whatsappNumber}\n\nReach out to close the deal! 🚀`
-    );
+    ).catch(() => {});
 
     return res.status(200).json({
       success: true,
