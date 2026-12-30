@@ -33,7 +33,7 @@ const MAX_TOPUP: Record<'NGN' | 'USD' | 'EUR', number> = {
 
 const PROVIDER_LABELS: Record<string, { label: string; note: string }> = {
   paystack: { label: 'Paystack', note: 'Card / Bank / Transfer (NGN)' },
-  flutterwave: { label: 'Flutterwave', note: 'Card / Bank / Mobile money' },
+  /*flutterwave: { label: 'Flutterwave', note: 'Card / Bank / Mobile money' },*/
   nowpayments: { label: 'Crypto', note: 'USDT, BTC, ETH, etc.' },
 };
 
