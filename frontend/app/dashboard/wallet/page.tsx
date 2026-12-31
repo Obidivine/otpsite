@@ -344,12 +344,12 @@ function WalletContent() {
             </div>
 
             <div className="bg-amber-950/30 border border-amber-900/50 rounded-lg p-4">
-              <p className="font-semibold text-amber-400 mb-1">2. Minimum payment is enforced.</p>
-              <p className="text-amber-200/80 text-xs">
-                Any amount below the minimum shown on the payment page will not be credited to your wallet.
-              </p>
-            </div>
-
+  <p className="font-semibold text-amber-400 mb-1">2. Minimum payment + coin choice.</p>
+  <p className="text-amber-200/80 text-xs">
+    Minimum top-up is $5 / €5. On the payment page, choose <b>LTC</b> or <b>TRX</b> for small top-ups —
+    they have the lowest minimums and fees. USDT and BTC may reject small amounts.
+  </p>
+</div>
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
               <p className="font-semibold text-white mb-1">3. Some exchanges and regions are blocked.</p>
               <p className="text-slate-400 text-xs">
