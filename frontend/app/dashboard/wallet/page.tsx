@@ -32,9 +32,9 @@ const MAX_TOPUP: Record<'NGN' | 'USD' | 'EUR', number> = {
 };
 
 const PROVIDER_LABELS: Record<string, { label: string; note: string }> = {
-  paystack: { label: 'Paystack', note: 'Card / Bank / Transfer (NGN)' },
-  flutterwave: { label: 'Flutterwave', note: 'Card / Bank / Mobile money' },
-  nowpayments: { label: 'Crypto', note: 'USDT, BTC, ETH, etc.' },
+  paystack: { label: 'Paystack', note: 'For Naira payments (NGN)' },
+  flutterwave: { label: 'Flutterwave', note: 'International card payments' },
+  nowpayments: { label: 'Crypto', note: 'Trade with your preferred coin ($10+)' },
 };
 
 export default function WalletPage() {
@@ -201,16 +201,15 @@ function WalletContent() {
               {initMutation.isPending ? 'Processing...' : `Top Up ${amountDisplay}`}
             </Button>
             <p className="text-xs text-slate-500 mt-2 text-center">
-              Paying with crypto?{' '}
-              <button
-                type="button"
-                onClick={() => { setCryptoAcknowledged(false); setCryptoNoticeOpen(true); }}
-                className="text-blue-400 hover:underline"
-              >
-                Read the crypto payment rules
-              </button>{' '}
-              before you send funds.
-            </p>
+  Crypto is best for <b>$10+</b> top-ups.{' '}
+  <button
+    type="button"
+    onClick={() => { setCryptoAcknowledged(false); setCryptoNoticeOpen(true); }}
+    className="text-blue-400 hover:underline"
+  >
+    Read the crypto payment rules
+  </button>
+</p>
           </div>
         </CardContent>
       </Card>
@@ -344,10 +343,10 @@ function WalletContent() {
             </div>
 
             <div className="bg-amber-950/30 border border-amber-900/50 rounded-lg p-4">
-  <p className="font-semibold text-amber-400 mb-1">2. Minimum payment + coin choice.</p>
+  <p className="font-semibold text-amber-400 mb-1">2. Crypto is for $10+ top-ups.</p>
   <p className="text-amber-200/80 text-xs">
-    Minimum top-up is $5 / €5. On the payment page, choose <b>LTC</b> or <b>TRX</b> for small top-ups —
-    they have the lowest minimums and fees. USDT and BTC may reject small amounts.
+    Crypto minimums are dynamic and can be above $5. We recommend crypto for top-ups of <b>$10 or more</b>.
+    For smaller amounts, use <b>Flutterwave (card)</b> or instead — they are faster and cheaper for small payments.
   </p>
 </div>
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
