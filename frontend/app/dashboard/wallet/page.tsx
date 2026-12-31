@@ -33,7 +33,7 @@ const MAX_TOPUP: Record<'NGN' | 'USD' | 'EUR', number> = {
 
 const PROVIDER_LABELS: Record<string, { label: string; note: string }> = {
   paystack: { label: 'Paystack', note: 'Card / Bank / Transfer (NGN)' },
-  /*flutterwave: { label: 'Flutterwave', note: 'Card / Bank / Mobile money' },*/
+  flutterwave: { label: 'Flutterwave', note: 'Card / Bank / Mobile money' },
   nowpayments: { label: 'Crypto', note: 'USDT, BTC, ETH, etc.' },
 };
 
@@ -67,6 +67,9 @@ function WalletContent() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingProvider, setPendingProvider] = useState<string | null>(null);
+
+  const [cryptoNoticeOpen, setCryptoNoticeOpen] = useState(false);
+  const [cryptoAcknowledged, setCryptoAcknowledged] = useState(false);
 
   useEffect(() => {
     setAmountCents(PRESETS[currency][0]);
@@ -112,7 +115,7 @@ function WalletContent() {
     setDialogOpen(true);
   }
 
-  async function handleTopup(providerName: string) {
+  async function startTopup(providerName: string) {
     setError(null);
     setPendingProvider(providerName);
     try {
@@ -122,6 +125,15 @@ function WalletContent() {
       toast.error(err.response?.data?.error || err.message || 'Failed to start top-up.');
       setPendingProvider(null);
     }
+  }
+
+  async function handleTopup(providerName: string) {
+    if (providerName === 'nowpayments') {
+      setCryptoAcknowledged(false);
+      setCryptoNoticeOpen(true);
+      return;
+    }
+    await startTopup(providerName);
   }
 
   const amountDisplay = formatMoney(amountCents, currency);
@@ -188,6 +200,17 @@ function WalletContent() {
             <Button onClick={openConfirmation} disabled={amountCents < MIN_TOPUP[currency] || initMutation.isPending} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
               {initMutation.isPending ? 'Processing...' : `Top Up ${amountDisplay}`}
             </Button>
+            <p className="text-xs text-slate-500 mt-2 text-center">
+              Paying with crypto?{' '}
+              <button
+                type="button"
+                onClick={() => { setCryptoAcknowledged(false); setCryptoNoticeOpen(true); }}
+                className="text-blue-400 hover:underline"
+              >
+                Read the crypto payment rules
+              </button>{' '}
+              before you send funds.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -228,6 +251,7 @@ function WalletContent() {
         </CardContent>
       </Card>
 
+      {/* CHOOSE PAYMENT METHOD DIALOG */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="bg-slate-900 border-slate-800 text-white">
           <DialogHeader>
@@ -283,6 +307,115 @@ function WalletContent() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={initMutation.isPending} className="border-slate-700 text-slate-300 hover:bg-slate-800 w-full sm:w-auto">
               Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* CRYPTO WARNING MODAL */}
+      <Dialog
+        open={cryptoNoticeOpen}
+        onOpenChange={(open) => {
+          setCryptoNoticeOpen(open);
+          if (!open) {
+            setCryptoAcknowledged(false);
+            setPendingProvider(null);
+          }
+        }}
+      >
+        <DialogContent className="bg-slate-900 border-slate-800 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-400">
+              ⚠️ Read Before Paying with Crypto
+            </DialogTitle>
+            <DialogDescription className="text-slate-400">
+              Crypto payments are irreversible. Once you send, there is no refund. Please read all rules before continuing.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2 text-sm text-slate-300">
+            <div className="bg-red-950/30 border border-red-900/50 rounded-lg p-4">
+              <p className="font-semibold text-red-400 mb-1">1. Send the exact coin on the exact network.</p>
+              <p className="text-red-200/80 text-xs">
+                The payment page will show a specific coin and network (for example, <b>USDT on BSC / BEP20</b>).
+                Sending a different coin or using a different network (ERC20, TRC20, etc.) to that address
+                will <b>permanently lose your funds</b>.
+              </p>
+            </div>
+
+            <div className="bg-amber-950/30 border border-amber-900/50 rounded-lg p-4">
+              <p className="font-semibold text-amber-400 mb-1">2. Minimum payment is enforced.</p>
+              <p className="text-amber-200/80 text-xs">
+                Any amount below the minimum shown on the payment page will not be credited to your wallet.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
+              <p className="font-semibold text-white mb-1">3. Some exchanges and regions are blocked.</p>
+              <p className="text-slate-400 text-xs">
+                Funds from exchanges including KuCoin, MEXC, Cryptomus, Netex24, and others,
+                or from sanctioned regions (Iran, North Korea, Myanmar, Russia, Belarus, occupied Ukraine),
+                will be refused, held, or returned. Use Bybit, Binance, or a personal wallet to be safe.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
+              <p className="font-semibold text-white mb-1">4. Wait for confirmations.</p>
+              <p className="text-slate-400 text-xs">
+                Your wallet will be credited only after the blockchain confirms the transaction
+                (usually 1–30 minutes depending on the network). Do not close the payment page until you see the confirmation.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
+              <p className="font-semibold text-white mb-1">5. Only send from a wallet you control.</p>
+              <p className="text-slate-400 text-xs">
+                Sending directly from an exchange withdrawal address is fine, but if the exchange freezes or
+                claws back the transaction, we cannot recover the funds. Personal wallets are safest.
+              </p>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
+              <p className="font-semibold text-white mb-1">6. Refund window.</p>
+              <p className="text-slate-400 text-xs">
+                Unused crypto funds are refundable within 14 days to the original payment method.
+                Once funds are used (spent on orders), they are no longer refundable.
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2 pt-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cryptoAcknowledged}
+                onChange={(e) => setCryptoAcknowledged(e.target.checked)}
+                className="mt-1"
+              />
+              <span className="text-xs text-slate-300">
+                I have read and understand these rules. I will send the correct coin on the correct network.
+              </span>
+            </label>
+          </div>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCryptoNoticeOpen(false);
+                setCryptoAcknowledged(false);
+              }}
+              className="border-slate-700 text-slate-300 hover:bg-slate-800"
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={!cryptoAcknowledged || initMutation.isPending}
+              onClick={async () => {
+                setCryptoNoticeOpen(false);
+                await startTopup('nowpayments');
+              }}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {initMutation.isPending ? 'Redirecting...' : 'Continue to Payment →'}
             </Button>
           </DialogFooter>
         </DialogContent>
