@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { TrendingUp, Users, Clock, Package } from 'lucide-react';
 
+
 export default function AdminDashboard() {
   const { data, isLoading } = useQuery({
     queryKey: ['admin_stats'],

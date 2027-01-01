@@ -11,16 +11,19 @@ export const api = axios.create({
   timeout: 30000,
 });
 
-// Request interceptor — inject correct token (admin vs user)
+// Request interceptor — always use the correct token for the route.
+// For admin routes: use localStorage.admin_token; if missing, remove the
+// header so we don't send "Bearer null".
 api.interceptors.request.use(
   (config) => {
     const url = config.url || '';
     const isAdmin = url.includes('/api/v1/admin/');
-
     if (isAdmin) {
       const adminToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') : null;
       if (adminToken) {
         config.headers.Authorization = `Bearer ${adminToken}`;
+      } else {
+        delete config.headers.Authorization;
       }
     } else {
       const token = useAuthStore.getState().token;
@@ -33,23 +36,22 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor — on 401 for admin requests, clear token and redirect
+// Response interceptor — on admin 401 (not login), send user back to login page.
+// Do NOT clear the token here; layout handles expiry, and login overwrites.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       const url = error.config?.url || '';
       const isAdminRequest = url.includes('/api/v1/admin/');
-      // Don't clear on the login endpoint itself
       const isLoginEndpoint = url.includes('/api/v1/admin/login');
-      if (isAdminRequest && !isLoginEndpoint && typeof window !== 'undefined') {
-        localStorage.removeItem('admin_token');
-        localStorage.removeItem('admin_email');
-        if (!window.location.pathname.startsWith('/admin-x9k2') || window.location.pathname !== '/admin-x9k2') {
-          if (window.location.pathname !== '/admin-x9k2') {
-            window.location.href = '/admin-x9k2';
-          }
-        }
+      if (
+        isAdminRequest &&
+        !isLoginEndpoint &&
+        typeof window !== 'undefined' &&
+        window.location.pathname !== '/admin-x9k2'
+      ) {
+        window.location.href = '/admin-x9k2';
       }
     }
     return Promise.reject(error);
