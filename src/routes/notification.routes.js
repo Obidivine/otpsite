@@ -9,28 +9,37 @@ router.get('/', authenticateToken, async (req, res) => {
   const userId = req.user.id;
 
   try {
-    // Fetch all active notifications
     const { rows: notifications } = await db.query(
-      'SELECT * FROM public.notifications WHERE is_active = TRUE ORDER BY created_at DESC LIMIT 10'
+      `SELECT * FROM public.notifications
+       WHERE is_active = TRUE
+         AND (
+           audience = 'ALL'
+           OR (audience = 'SELECTED' AND $1 = ANY(COALESCE(target_user_ids, ARRAY[]::uuid[])))
+         )
+       ORDER BY created_at DESC
+       LIMIT 10`,
+      [userId]
     );
 
-    // Fetch the IDs of notifications this user has already read
     const { rows: reads } = await db.query(
       'SELECT notification_id FROM public.notification_reads WHERE user_id = $1',
       [userId]
     );
 
-    const readIds = reads.map(r => r.notification_id);
-    
-    // Add a boolean to each notification indicating if it's new for this user
-    const formattedNotifications = notifications.map(n => ({
+    const readIds = reads.map((r) => r.notification_id);
+
+    const formattedNotifications = notifications.map((n) => ({
       ...n,
-      isNew: !readIds.includes(n.id)
+      isNew: !readIds.includes(n.id),
     }));
 
-    const unreadCount = formattedNotifications.filter(n => n.isNew).length;
+    const unreadCount = formattedNotifications.filter((n) => n.isNew).length;
 
-    return res.status(200).json({ success: true, notifications: formattedNotifications, unreadCount });
+    return res.status(200).json({
+      success: true,
+      notifications: formattedNotifications,
+      unreadCount,
+    });
   } catch (err) {
     console.error('[NOTIFICATIONS ERROR]:', err.message);
     return res.status(500).json({ error: 'Failed to fetch notifications.' });
@@ -44,7 +53,7 @@ router.post('/:id/read', authenticateToken, async (req, res) => {
 
   try {
     await db.query(
-      `INSERT INTO public.notification_reads (user_id, notification_id) 
+      `INSERT INTO public.notification_reads (user_id, notification_id)
        VALUES ($1, $2) ON CONFLICT DO NOTHING`,
       [userId, notificationId]
     );

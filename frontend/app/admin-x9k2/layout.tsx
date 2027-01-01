@@ -17,6 +17,7 @@ import {
   Users,
   ShoppingBag,
   UserCheck,
+  Megaphone,
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -64,6 +65,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 	{ name: 'Products', href: '/admin-x9k2/products', icon: ShoppingBag },
     { name: 'Social Logs', href: '/admin-x9k2/socials', icon: UserCheck },
 	{ name: 'OTP Numbers', href: '/admin-x9k2/otp', icon: Phone },
+	{ name: 'Announcements', href: '/admin-x9k2/announcements', icon: Megaphone },
   ];
 
   function handleLogout() {

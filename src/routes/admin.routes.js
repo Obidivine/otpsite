@@ -1925,6 +1925,240 @@ router.delete('/pricing/:id', async (req, res) => {
   }
 });
 
+// ==========================================
+// ADMIN — ANNOUNCEMENTS (In-app + Email)
+// ==========================================
+
+// Helper: resolve recipients for FILTERED scope
+async function resolveFilteredRecipients(filters = {}) {
+  const { q, verified, currency } = filters;
+  const params = [];
+  const conditions = [];
+
+  if (q) {
+    params.push(`%${q.toLowerCase()}%`);
+    conditions.push(`LOWER(email) LIKE $${params.length}`);
+  }
+  if (currency && currency !== 'all') {
+    params.push(currency.toUpperCase());
+    conditions.push(`wallet_currency = $${params.length}`);
+  }
+  if (verified === 'true') conditions.push('is_verified = TRUE');
+  else if (verified === 'false') conditions.push('is_verified = FALSE');
+
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+  const { rows } = await db.query(
+    `SELECT id, email FROM public.users ${where} ORDER BY created_at DESC`,
+    params
+  );
+  return rows;
+}
+
+// Helper: throttled Resend send (1 email per second)
+async function sendEmailsThrottled(recipients, subject, body) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let sent = 0;
+  const failed = [];
+
+  const html = renderEmailHtml(subject, body);
+
+  for (const u of recipients) {
+    if (!u.email) continue;
+    try {
+      const res = await resend.emails.send({
+        from: EMAIL_FROM,
+        to: u.email,
+        subject,
+        html,
+        text: body,
+      });
+      if (res?.error) {
+        failed.push({ email: u.email, error: res.error.message || 'send failed' });
+      } else {
+        sent++;
+      }
+    } catch (err) {
+      failed.push({ email: u.email, error: err.message });
+    }
+    // 1 email per second throttle
+    await sleep(1000);
+  }
+
+  return { sent, failed };
+}
+
+function renderEmailHtml(subject, body) {
+  const safe = String(body || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br>');
+
+  return `
+    <div style="font-family: Arial, sans-serif; background:#0f172a; color:#e2e8f0; padding:32px; border-radius:12px; max-width:640px; margin:0 auto;">
+      <div style="background:#1e293b; border:1px solid #334155; border-radius:12px; padding:24px;">
+        <h2 style="color:#3b82f6; margin-top:0; font-size:20px;">${subject}</h2>
+        <div style="color:#e2e8f0; font-size:15px; line-height:1.6;">${safe}</div>
+      </div>
+      <p style="font-size:12px; color:#64748b; margin-top:24px; text-align:center;">— OTP360 Support</p>
+    </div>
+  `;
+}
+
+// GET /api/v1/admin/notification-recipients
+// Query: q, verified, currency, sort
+router.get('/notification-recipients', async (req, res) => {
+  const { q, verified, currency, sort = 'newest' } = req.query;
+
+  try {
+    const params = [];
+    const conditions = [];
+
+    if (q) {
+      params.push(`%${q.toLowerCase()}%`);
+      conditions.push(`LOWER(email) LIKE $${params.length}`);
+    }
+    if (currency && currency !== 'all') {
+      params.push(currency.toUpperCase());
+      conditions.push(`wallet_currency = $${params.length}`);
+    }
+    if (verified === 'true') conditions.push('is_verified = TRUE');
+    else if (verified === 'false') conditions.push('is_verified = FALSE');
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    const orderMap = {
+      newest: 'created_at DESC',
+      oldest: 'created_at ASC',
+      email_asc: 'LOWER(email) ASC',
+      email_desc: 'LOWER(email) DESC',
+    };
+    const orderBy = orderMap[sort] || orderMap.newest;
+
+    const { rows } = await db.query(
+      `SELECT id, email, wallet_currency, is_verified, created_at
+       FROM public.users ${where}
+       ORDER BY ${orderBy}`,
+      params
+    );
+
+    const users = rows.map((u) => ({
+      ...u,
+      wallet_currency: (u.wallet_currency || 'NGN').toUpperCase(),
+    }));
+
+    return res.status(200).json({ success: true, users, total: users.length });
+  } catch (err) {
+    console.error('[ADMIN RECIPIENTS LIST ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to fetch recipients.' });
+  }
+});
+
+// POST /api/v1/admin/announcements/send
+// Body: { scope: 'ALL'|'FILTERED'|'SELECTED', filters, userIds, inApp, email }
+router.post('/announcements/send', async (req, res) => {
+  const { scope, filters, userIds, inApp, email } = req.body;
+
+  if (!['ALL', 'FILTERED', 'SELECTED'].includes(scope)) {
+    return res.status(400).json({ error: 'scope must be ALL, FILTERED, or SELECTED.' });
+  }
+  if (!inApp && !email) {
+    return res.status(400).json({ error: 'Provide in-app, email, or both.' });
+  }
+  if (inApp && (!inApp.title || !inApp.message)) {
+    return res.status(400).json({ error: 'In-app requires title and message.' });
+  }
+  if (email && (!email.subject || !email.body)) {
+    return res.status(400).json({ error: 'Email requires subject and body.' });
+  }
+
+  try {
+    let recipients = [];
+    if (scope === 'ALL') {
+      const { rows } = await db.query(
+        'SELECT id, email FROM public.users ORDER BY created_at DESC'
+      );
+      recipients = rows;
+    } else if (scope === 'FILTERED') {
+      recipients = await resolveFilteredRecipients(filters || {});
+    } else if (scope === 'SELECTED') {
+      if (!Array.isArray(userIds) || userIds.length === 0) {
+        return res.status(400).json({ error: 'No users selected.' });
+      }
+      const { rows } = await db.query(
+        'SELECT id, email FROM public.users WHERE id = ANY($1::uuid[])',
+        [userIds]
+      );
+      recipients = rows;
+    }
+
+    if (recipients.length === 0) {
+      return res.status(400).json({ error: 'No recipients matched.' });
+    }
+
+    const result = {
+      totalRecipients: recipients.length,
+      inAppCreated: false,
+      emailSent: 0,
+      emailFailed: 0,
+      errors: [],
+    };
+
+    // 1. Create in-app notification
+    if (inApp) {
+      const targetIds =
+        scope === 'ALL'
+          ? null
+          : recipients.map((r) => r.id);
+      const audience = scope === 'ALL' ? 'ALL' : 'SELECTED';
+
+      await db.query(
+        `INSERT INTO public.notifications (title, message, link, is_active, audience, target_user_ids)
+         VALUES ($1, $2, $3, TRUE, $4, $5::uuid[])`,
+        [
+          inApp.title,
+          inApp.message,
+          inApp.link || null,
+          audience,
+          targetIds,
+        ]
+      );
+      result.inAppCreated = true;
+    }
+
+    // 2. Send emails (throttled 1/sec)
+    if (email) {
+      const r = await sendEmailsThrottled(recipients, email.subject, email.body);
+      result.emailSent = r.sent;
+      result.emailFailed = r.failed.length;
+      result.errors = r.failed;
+    }
+
+    // 3. Audit log
+    await db.query(
+      `INSERT INTO public.admin_audit_log (admin_email, action, target_type, target_id, details)
+       VALUES ($1, 'announcement.send', 'announcement', $2, $3)`,
+      [
+        req.admin.email,
+        scope,
+        JSON.stringify({
+          scope,
+          totalRecipients: recipients.length,
+          inApp: !!inApp,
+          email: !!email,
+          emailSubject: email?.subject || null,
+          inAppTitle: inApp?.title || null,
+          snippet: (inApp?.message || email?.body || '').slice(0, 120),
+        }),
+      ]
+    );
+
+    return res.status(200).json({ success: true, result });
+  } catch (err) {
+    console.error('[ANNOUNCEMENT SEND ERROR]:', err.message);
+    return res.status(500).json({ error: 'Failed to send announcement.' });
+  }
+});
 
 // Helper: normalize prices payload to { NGN, USD?, EUR? } (minor units)
 function buildPricesPayload(prices, ngnCents) {
@@ -1941,4 +2175,9 @@ function buildPricesPayload(prices, ngnCents) {
   }
   return out;
 }
+
+const { Resend } = require('resend');
+const resend = new Resend(process.env.RESEND_API_KEY);
+const EMAIL_FROM = process.env.EMAIL_FROM || 'OTP360 Support <noreply@otp360.store>';
+
 module.exports = router;
