@@ -8,7 +8,7 @@ export const api = axios.create({
     'Content-Type': 'application/json',
     'ngrok-skip-browser-warning': 'true',
   },
-  timeout: 30000, // 30 seconds for slow mobile networks / old iOS Safari
+  timeout: 30000,
 });
 
 // Request interceptor — inject JWT
@@ -23,9 +23,27 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// Response interceptor — handle expired admin token
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      const url = error.config?.url || '';
+      const isAdminRequest = url.includes('/admin/');
+      if (isAdminRequest && typeof window !== 'undefined') {
+        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_email');
+        if (!window.location.pathname.startsWith('/admin-x9k2')) {
+          window.location.href = '/admin-x9k2';
+        }
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 /**
  * Retries a POST on network / timeout failures (for old phones on weak networks).
- * Retries up to `retries` times with a 1.5s backoff.
  */
 export async function postWithRetry<T = any>(
   url: string,
@@ -55,7 +73,6 @@ export async function postWithRetry<T = any>(
         throw err;
       }
 
-      // Wait a bit before retry
       await new Promise((r) => setTimeout(r, 1500));
     }
   }

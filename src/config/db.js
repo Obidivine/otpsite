@@ -4,8 +4,12 @@ const { Pool } = require('pg');
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: {
-    rejectUnauthorized: false // Required for Supabase pooler over public networks
-  }
+    rejectUnauthorized: false,
+  },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+  maxLifetimeSeconds: 600,
 });
 
 pool.on('connect', () => {
@@ -13,10 +17,10 @@ pool.on('connect', () => {
 });
 
 pool.on('error', (err) => {
-  console.error('[PostgreSQL Error]:', err.message);
+  console.error('[PostgreSQL idle client error]:', err.message);
 });
 
 module.exports = {
   query: (text, params) => pool.query(text, params),
-  pool
+  pool,
 };

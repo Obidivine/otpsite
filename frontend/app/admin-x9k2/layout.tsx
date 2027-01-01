@@ -20,6 +20,16 @@ import {
   Megaphone,
 } from 'lucide-react';
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    if (!payload.exp) return false;
+    return payload.exp * 1000 < Date.now();
+  } catch {
+    return true; // malformed → treat as expired
+  }
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -29,9 +39,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     const token = localStorage.getItem('admin_token');
     if (!token) {
-      if (pathname !== '/admin-x9k2') {
-        router.replace('/admin-x9k2');
-      }
+      if (pathname !== '/admin-x9k2') router.replace('/admin-x9k2');
+      setChecking(false);
+      return;
+    }
+    if (isTokenExpired(token)) {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_email');
+      if (pathname !== '/admin-x9k2') router.replace('/admin-x9k2');
       setChecking(false);
       return;
     }
@@ -59,13 +74,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: 'OTP Sessions', href: '/admin-x9k2/sessions', icon: Phone },
     { name: 'Transactions', href: '/admin-x9k2/transactions', icon: Wallet },
     { name: 'Audit Log', href: '/admin-x9k2/audit', icon: History },
-	{ name: 'Gifts', href: '/admin-x9k2/gifts', icon: Gift },
-	{ name: 'Boost Services', href: '/admin-x9k2/boost', icon: TrendingUp },
-	{ name: 'Users', href: '/admin-x9k2/users', icon: Users },
-	{ name: 'Products', href: '/admin-x9k2/products', icon: ShoppingBag },
+    { name: 'Gifts', href: '/admin-x9k2/gifts', icon: Gift },
+    { name: 'Boost Services', href: '/admin-x9k2/boost', icon: TrendingUp },
+    { name: 'Users', href: '/admin-x9k2/users', icon: Users },
+    { name: 'Products', href: '/admin-x9k2/products', icon: ShoppingBag },
     { name: 'Social Logs', href: '/admin-x9k2/socials', icon: UserCheck },
-	{ name: 'OTP Numbers', href: '/admin-x9k2/otp', icon: Phone },
-	{ name: 'Announcements', href: '/admin-x9k2/announcements', icon: Megaphone },
+    { name: 'OTP Numbers', href: '/admin-x9k2/otp', icon: Phone },
+    { name: 'Announcements', href: '/admin-x9k2/announcements', icon: Megaphone },
   ];
 
   function handleLogout() {
