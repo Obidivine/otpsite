@@ -50,7 +50,7 @@ export function Sidebar({ onClose }: { onClose?: () => void }) {
   ];
 
   const bottomItems = [
-    { name: 'Help Center', href: '/help', icon: HelpCircle },
+    { name: 'Help Center', href: 'dashboard/help', icon: HelpCircle },
     { name: 'About Us', href: '/about', icon: Info },
     { name: 'Contact Support', href: 'https://wa.me/2347040763069', icon: MessageCircle, external: true },
   ];

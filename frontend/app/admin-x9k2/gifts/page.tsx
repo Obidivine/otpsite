@@ -23,6 +23,7 @@ type GiftProduct = {
   description: string | null;
   image_url: string;
   price_cents: number;
+  prices?: Record<string, number>;
   stock_count: number;
   tier: string;
   is_available: boolean;
@@ -109,6 +110,14 @@ export default function AdminGiftsPage() {
                       <p className="text-sm font-bold text-white">
                         ₦{(g.price_cents / 100).toLocaleString()}
                       </p>
+                      <div className="text-[10px] text-slate-500 space-x-2">
+                        {g.prices?.USD != null && (
+                          <span>${(g.prices.USD / 100).toFixed(2)}</span>
+                        )}
+                        {g.prices?.EUR != null && (
+                          <span>€{(g.prices.EUR / 100).toFixed(2)}</span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-500">{g.stock_count} stock</p>
                     </div>
                   </div>
@@ -191,6 +200,12 @@ function GiftFormModal({
   const [description, setDescription] = useState(gift?.description || '');
   const [imageUrl, setImageUrl] = useState(gift?.image_url || '');
   const [priceNgn, setPriceNgn] = useState(gift ? String(gift.price_cents / 100) : '');
+  const [priceUsd, setPriceUsd] = useState(
+    gift?.prices?.USD != null ? String(gift.prices.USD / 100) : ''
+  );
+  const [priceEur, setPriceEur] = useState(
+    gift?.prices?.EUR != null ? String(gift.prices.EUR / 100) : ''
+  );
   const [stock, setStock] = useState(gift ? String(gift.stock_count) : '10');
   const [tier, setTier] = useState(gift?.tier || '2_3_days');
   const [allowsLetter, setAllowsLetter] = useState(gift?.allows_letter ?? false);
@@ -205,34 +220,45 @@ function GiftFormModal({
   );
 
   async function handleImageUpload(file: File) {
-  setUploading(true);
-  try {
-    const token = localStorage.getItem('admin_token');
-    const formData = new FormData();
-    formData.append('image', file);
-    const { data } = await api.post('/api/v1/admin/upload-image', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    setImageUrl(data.url);
-    toast.success('Image uploaded.');
-  } catch (err: any) {
-    toast.error(err.response?.data?.error || 'Upload failed.');
-  } finally {
-    setUploading(false);
+    setUploading(true);
+    try {
+      const token = localStorage.getItem('admin_token');
+      const formData = new FormData();
+      formData.append('image', file);
+      const { data } = await api.post('/api/v1/admin/upload-image', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      setImageUrl(data.url);
+      toast.success('Image uploaded.');
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
   }
-}
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
+
+    const ngnCents = Math.round(parseFloat(priceNgn || '0') * 100);
+    const prices: Record<string, number> = { NGN: ngnCents };
+    if (priceUsd.trim() !== '') {
+      prices.USD = Math.round(parseFloat(priceUsd) * 100);
+    }
+    if (priceEur.trim() !== '') {
+      prices.EUR = Math.round(parseFloat(priceEur) * 100);
+    }
+
     const payload = {
       name,
       description: description || null,
       image_url: imageUrl,
-      price_cents: Math.round(parseFloat(priceNgn || '0') * 100),
+      price_cents: ngnCents,
+      prices,
       stock_count: parseInt(stock, 10) || 0,
       tier,
       allows_letter: allowsLetter,
@@ -329,7 +355,8 @@ function GiftFormModal({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* 3-currency pricing */}
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <Label className="text-slate-300">Price (₦) *</Label>
               <Input type="number" step="0.01" required value={priceNgn}
@@ -337,8 +364,34 @@ function GiftFormModal({
                 className="bg-slate-950 border-slate-700 text-white mt-1" />
             </div>
             <div>
+              <Label className="text-slate-300">Price ($)</Label>
+              <Input type="number" step="0.01" value={priceUsd}
+                onChange={(e) => setPriceUsd(e.target.value)}
+                placeholder="FX fallback"
+                className="bg-slate-950 border-slate-700 text-white mt-1" />
+            </div>
+            <div>
+              <Label className="text-slate-300">Price (€)</Label>
+              <Input type="number" step="0.01" value={priceEur}
+                onChange={(e) => setPriceEur(e.target.value)}
+                placeholder="FX fallback"
+                className="bg-slate-950 border-slate-700 text-white mt-1" />
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-500 -mt-1">
+            USD/EUR are optional. Leave blank to auto-convert from NGN using current FX.
+          </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
               <Label className="text-slate-300">Stock</Label>
               <Input type="number" value={stock} onChange={(e) => setStock(e.target.value)}
+                className="bg-slate-950 border-slate-700 text-white mt-1" />
+            </div>
+            <div>
+              <Label className="text-slate-300">Tracking Delay (days)</Label>
+              <Input type="number" value={trackingDelay}
+                onChange={(e) => setTrackingDelay(e.target.value)}
                 className="bg-slate-950 border-slate-700 text-white mt-1" />
             </div>
           </div>
@@ -353,19 +406,11 @@ function GiftFormModal({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label className="text-slate-300">Non-US Surcharge (₦)</Label>
-              <Input type="number" step="0.01" value={surchargeNgn}
-                onChange={(e) => setSurchargeNgn(e.target.value)}
-                className="bg-slate-950 border-slate-700 text-white mt-1" />
-            </div>
-            <div>
-              <Label className="text-slate-300">Tracking Delay (days)</Label>
-              <Input type="number" value={trackingDelay}
-                onChange={(e) => setTrackingDelay(e.target.value)}
-                className="bg-slate-950 border-slate-700 text-white mt-1" />
-            </div>
+          <div>
+            <Label className="text-slate-300">Non-US Surcharge (₦)</Label>
+            <Input type="number" step="0.01" value={surchargeNgn}
+              onChange={(e) => setSurchargeNgn(e.target.value)}
+              className="bg-slate-950 border-slate-700 text-white mt-1" />
           </div>
 
           <div className="space-y-2 pt-2">

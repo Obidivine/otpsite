@@ -1,4 +1,3 @@
-// frontend/app/help/page.tsx
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -26,6 +25,8 @@ import {
   Globe,
   Sparkles,
   Calendar,
+  Wallet,
+  Coins,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -40,7 +41,7 @@ export default function HelpPage() {
     {
       icon: Phone,
       title: 'OTP Numbers',
-      text: 'Rent a foreign number → set your VPN to that country → select number for country/service (usa whatsapp, tikok, signal...etc) → receive code instantly . Auto-refund if no code arrives.',
+      text: 'Rent a foreign number → set your VPN to that country → select number for country/service (usa whatsapp, tiktok, signal...etc) → receive code instantly. Auto-refund if no code arrives.',
       color: 'text-blue-400',
       bg: 'bg-blue-950/50',
     },
@@ -61,7 +62,7 @@ export default function HelpPage() {
     {
       icon: Users,
       title: 'Social Logs',
-      text: 'Buy an aged account → turn on VPN matching the account country FIRST → log in with 2FAkey, outlook...etc → change password + login credentials later.',
+      text: 'Buy an aged account → turn on VPN matching the account country FIRST → log in with 2FA key, outlook...etc → change password + login credentials later.',
       color: 'text-purple-400',
       bg: 'bg-purple-950/50',
     },
@@ -82,6 +83,56 @@ export default function HelpPage() {
   ];
 
   const faqs = [
+    // ---- Payments & Currencies ----
+    {
+      id: 'payment-methods',
+      category: 'Payments, Wallet & Currencies',
+      icon: Wallet,
+      question: 'Which payment methods can I use to fund my wallet?',
+      answer:
+        'We support three payment channels depending on your wallet currency:\n\n• Paystack (Naira) — best for NGN users paying with Nigerian cards, bank transfer, or USSD.\n• Flutterwave (International cards) — works for NGN, USD, and EUR cards and mobile money.\n• Crypto via NOWPayments — works for all currencies. Best for top-ups of $10 / €10 or more. Supported coins include USDT, BTC, LTC, TRX, SOL and more.\n\nFor small crypto top-ups (under $10), we recommend Litecoin (LTC), TRON (TRX), or Solana (SOL) — they have the lowest network minimums.',
+    },
+    {
+      id: 'wallet-currency',
+      category: 'Payments, Wallet & Currencies',
+      icon: Coins,
+      question: 'What currency is my wallet in? Can I change it?',
+      answer:
+        'When you sign up, you choose your wallet currency: Naira (NGN), US Dollar (USD), or Euro (EUR). Every price, order, and transaction for your account is in that currency.\n\nYou can change your currency later from Dashboard → Settings. If your wallet balance is above zero, switching currency will clear your balance to zero — so spend or withdraw first. You also cannot switch while you have active sessions, pending orders, or a pending payment.',
+    },
+    {
+      id: 'payment-delay',
+      category: 'Payments, Wallet & Currencies',
+      icon: CreditCard,
+      question: 'I paid, but my wallet balance did not update.',
+      answer:
+        'Card and bank payments usually reflect instantly. If there is a delay, wait 2 minutes and refresh. If you were debited but do not see funds after 5 minutes, contact live support with your payment receipt or reference.\n\nFor crypto payments, the balance is credited automatically once the blockchain confirms your transfer. Depending on the coin and network, this can take 1–30 minutes.',
+    },
+    {
+      id: 'crypto-not-credited',
+      category: 'Payments, Wallet & Currencies',
+      icon: ShieldAlert,
+      question: 'I sent crypto, but my wallet was not credited.',
+      answer:
+        'Crypto payments are irreversible, so please check these carefully:\n\n1. Correct coin and network — the payment page shows a specific coin and network (for example USDT on BSC / BEP20). Sending a different coin or using a different network to that address will permanently lose your funds.\n2. Minimum amount — amounts below the minimum shown on the payment page are not credited.\n3. Confirmations — wait for the required number of confirmations (usually 1–30 minutes) before contacting support.\n4. Blocked sources — funds from certain exchanges and restricted regions may be refused or returned by the payment processor.\n\nIf you met all of the above and still have not been credited after 30 minutes, contact support with the transaction hash and the payment ID.',
+    },
+    {
+      id: 'bank-refund',
+      category: 'Payments, Wallet & Currencies',
+      icon: UserCheck,
+      question: 'Can I get a refund to my bank account?',
+      answer:
+        'Yes. Withdrawals are processed manually. Contact live support on WhatsApp with your bank details, and we will process a transfer of your wallet balance. Note that bank withdrawals are only available in Naira (NGN).',
+    },
+    {
+      id: 'referrals',
+      category: 'Payments, Wallet & Currencies',
+      icon: Gift,
+      question: 'How does the Refer & Earn program work?',
+      answer:
+        "Go to the 'Refer & Earn' tab in your sidebar and copy your unique link. When your friend signs up AND buys their first number, we credit your wallet with a ₦1,000 bonus (or the equivalent in your wallet currency). No limit on referrals.",
+    },
+
     // ---- Verification / OTP ----
     {
       id: 'otp-not-arriving',
@@ -225,7 +276,7 @@ export default function HelpPage() {
       icon: TrendingUp,
       question: 'How is the price calculated?',
       answer:
-        'Each service has a rate per 1,000 units (shown next to the service name). Total = ceil((quantity ÷ 1000) × rate). Example: 2,500 followers at ₦250/1k = ₦625.',
+        'Each service has a rate per 1,000 units (shown next to the service name in your wallet currency). Total = ceil((quantity ÷ 1000) × rate). Example: 2,500 followers at ₦250/1K = ₦625 (or the equivalent in USD/EUR for international users).',
     },
     {
       id: 'boost-delivery',
@@ -293,32 +344,6 @@ export default function HelpPage() {
       answer:
         'Yes. Contact support on WhatsApp with what you want (e.g., engraving, birthday card, love message). Our agent will confirm pricing and place the order for you. Custom requests are handled manually to ensure quality.',
     },
-
-    // ---- Payments & Wallet ----
-    {
-      id: 'payment-delay',
-      category: 'Payments & Wallet',
-      icon: CreditCard,
-      question: 'I paid, but my wallet balance did not update.',
-      answer:
-        'Paystack payments usually reflect instantly. If there is a delay, wait 2 minutes and refresh. If you were debited but do not see funds after 5 minutes, contact a live agent with your Paystack receipt.',
-    },
-    {
-      id: 'bank-refund',
-      category: 'Payments & Wallet',
-      icon: UserCheck,
-      question: 'Can I get a refund to my bank account?',
-      answer:
-        'If you have an unresolved issue and wish to withdraw your wallet balance to your bank account, contact live support on WhatsApp with your bank details. We will process a manual transfer.',
-    },
-    {
-      id: 'referrals',
-      category: 'Payments & Wallet',
-      icon: Gift,
-      question: 'How does the Refer & Earn program work?',
-      answer:
-        "Go to the 'Refer & Earn' tab in your sidebar and copy your unique link. When your friend signs up AND buys their first number, we credit your wallet with ₦1,000. No limit on referrals.",
-    },
   ];
 
   const categories = Array.from(new Set(faqs.map((faq) => faq.category)));
@@ -343,7 +368,6 @@ export default function HelpPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-50">
-      {/* Public header */}
       <header className="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-40">
         <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
           <Link href="/" className="text-xl font-black tracking-tight">
@@ -372,7 +396,6 @@ export default function HelpPage() {
           </p>
         </div>
 
-        {/* HOW IT WORKS */}
         <section className="space-y-4">
           <h2 className="text-lg font-semibold text-slate-200 border-b border-slate-800 pb-2">
             How It Works — Quick Overview
@@ -395,7 +418,6 @@ export default function HelpPage() {
           </div>
         </section>
 
-        {/* FAQs */}
         {categories.map((category) => (
           <div key={category} className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-200 border-b border-slate-800 pb-2">
@@ -423,9 +445,7 @@ export default function HelpPage() {
                           <div className="flex items-center gap-3">
                             <div
                               className={`p-2 rounded-full ${
-                                isOpen
-                                  ? 'bg-blue-900/50 text-blue-400'
-                                  : 'bg-slate-800 text-slate-400'
+                                isOpen ? 'bg-blue-900/50 text-blue-400' : 'bg-slate-800 text-slate-400'
                               }`}
                             >
                               <Icon className="h-5 w-5" />
@@ -454,7 +474,6 @@ export default function HelpPage() {
           </div>
         ))}
 
-        {/* SUGGESTION BOX (publicly accessible — if not logged in, prompt to log in) */}
         <Card className="bg-slate-900 border-slate-800 shadow-none mt-8">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2">
@@ -516,7 +535,6 @@ export default function HelpPage() {
           </CardContent>
         </Card>
 
-        {/* Contact */}
         <Card className="bg-blue-950/50 border-blue-900 shadow-none mt-8">
           <CardContent className="p-8 text-center space-y-4">
             <div className="mx-auto w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center mb-2">
@@ -526,12 +544,7 @@ export default function HelpPage() {
             <p className="text-slate-300 text-sm max-w-sm mx-auto">
               Our support team is online and ready to assist you.
             </p>
-            <Link
-              href="https://wa.me/2347040763069"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-block"
-            >
+            <Link href="https://wa.me/2347040763069" target="_blank" rel="noopener noreferrer" className="inline-block">
               <Button className="bg-green-600 hover:bg-green-700 text-white font-bold w-full sm:w-auto mt-2">
                 Chat with a Live Agent
               </Button>

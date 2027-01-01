@@ -81,7 +81,6 @@ module.exports = {
     const paymentStatus = body.payment_status;
 
     if (!txRef) {
-      // Some invoice webhooks may not include order_id — ignore safely
       return null;
     }
 
@@ -90,7 +89,6 @@ module.exports = {
     else if (['failed', 'refunded', 'expired'].includes(paymentStatus)) status = 'FAILED';
 
     if (status === 'PENDING') {
-      // Don't touch balance yet
       return null;
     }
 

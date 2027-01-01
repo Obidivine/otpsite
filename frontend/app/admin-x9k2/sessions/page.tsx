@@ -5,18 +5,29 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
+
+const SYMBOLS: Record<string, string> = { NGN: '₦', USD: '$', EUR: '€' };
+function money(cents: number, cur?: string) {
+  const c = (cur || 'NGN').toUpperCase();
+  return `${SYMBOLS[c] || '₦'}${(cents / 100).toLocaleString()}`;
+}
 
 export default function AdminSessionsPage() {
   const [status, setStatus] = useState('all');
+  const [sort, setSort] = useState('newest');
+  const [q, setQ] = useState('');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin_sessions', status],
+    queryKey: ['admin_sessions', status, sort, q],
     queryFn: async () => {
       const token = localStorage.getItem('admin_token');
       const params = new URLSearchParams();
-      if (status && status !== 'all') params.set('status', status);
+      if (status !== 'all') params.set('status', status);
+      if (q) params.set('q', q);
+      params.set('sort', sort);
       params.set('limit', '100');
       const { data } = await api.get(`/api/v1/admin/sessions?${params.toString()}`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -32,19 +43,44 @@ export default function AdminSessionsPage() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-white">OTP Sessions</h1>
 
-      <div>
-        <Label className="text-slate-400 text-xs">Status</Label>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="mt-1 bg-slate-900 border border-slate-700 text-white rounded px-3 py-2 text-sm"
-        >
-          <option value="all">All</option>
-          <option value="ACTIVE">ACTIVE</option>
-          <option value="COMPLETED">COMPLETED</option>
-          <option value="EXPIRED">EXPIRED</option>
-          <option value="CANCELED">CANCELED</option>
-        </select>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex-1 min-w-[200px]">
+          <Label className="text-slate-400 text-xs">Search</Label>
+          <div className="relative mt-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Email, phone, service..."
+              className="pl-9 bg-slate-900 border-slate-700 text-white"
+            />
+          </div>
+        </div>
+        <div>
+          <Label className="text-slate-400 text-xs">Status</Label>
+          <select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            className="mt-1 bg-slate-900 border border-slate-700 text-white rounded px-3 py-2 text-sm"
+          >
+            <option value="all">All</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="COMPLETED">COMPLETED</option>
+            <option value="EXPIRED">EXPIRED</option>
+            <option value="CANCELED">CANCELED</option>
+          </select>
+        </div>
+        <div>
+          <Label className="text-slate-400 text-xs">Sort</Label>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            className="mt-1 bg-slate-900 border border-slate-700 text-white rounded px-3 py-2 text-sm"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </div>
       </div>
 
       {isLoading ? (
@@ -77,7 +113,7 @@ export default function AdminSessionsPage() {
                 </div>
                 <div className="text-right whitespace-nowrap">
                   <p className="text-sm font-bold text-white">
-                    ₦{(s.cost_cents / 100).toLocaleString()}
+                    {money(s.cost_cents, s.currency)}
                   </p>
                   <p className="text-xs text-slate-400">{s.status}</p>
                 </div>

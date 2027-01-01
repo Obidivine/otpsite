@@ -32,9 +32,15 @@ const MAX_TOPUP: Record<'NGN' | 'USD' | 'EUR', number> = {
 };
 
 const PROVIDER_LABELS: Record<string, { label: string; note: string }> = {
+<<<<<<< HEAD
   paystack: { label: 'Paystack', note: 'Card / Bank / Transfer (NGN)' },
   /*flutterwave: { label: 'Flutterwave', note: 'Card / Bank / Mobile money' },*/
   nowpayments: { label: 'Crypto', note: 'USDT, BTC, ETH, etc.' },
+=======
+  paystack: { label: 'Paystack', note: 'For Naira payments (NGN)' },
+  flutterwave: { label: 'Flutterwave', note: 'International card payments' },
+  nowpayments: { label: 'Crypto', note: 'Trade with your preferred coin ($10+)' },
+>>>>>>> 2d1f0562cf7d5e47db61fe14ae35e98eb301c35e
 };
 
 export default function WalletPage() {
@@ -201,6 +207,7 @@ function WalletContent() {
               {initMutation.isPending ? 'Processing...' : `Top Up ${amountDisplay}`}
             </Button>
             <p className="text-xs text-slate-500 mt-2 text-center">
+<<<<<<< HEAD
               Paying with crypto?{' '}
               <button
                 type="button"
@@ -211,6 +218,17 @@ function WalletContent() {
               </button>{' '}
               before you send funds.
             </p>
+=======
+  Crypto is best for <b>$10+</b> top-ups.{' '}
+  <button
+    type="button"
+    onClick={() => { setCryptoAcknowledged(false); setCryptoNoticeOpen(true); }}
+    className="text-blue-400 hover:underline"
+  >
+    Read the crypto payment rules
+  </button>
+</p>
+>>>>>>> 2d1f0562cf7d5e47db61fe14ae35e98eb301c35e
           </div>
         </CardContent>
       </Card>
@@ -344,12 +362,21 @@ function WalletContent() {
             </div>
 
             <div className="bg-amber-950/30 border border-amber-900/50 rounded-lg p-4">
+<<<<<<< HEAD
               <p className="font-semibold text-amber-400 mb-1">2. Minimum payment is enforced.</p>
               <p className="text-amber-200/80 text-xs">
                 Any amount below the minimum shown on the payment page will not be credited to your wallet.
               </p>
             </div>
 
+=======
+  <p className="font-semibold text-amber-400 mb-1">2. Crypto is for $10+ top-ups.</p>
+  <p className="text-amber-200/80 text-xs">
+    Crypto minimums are dynamic and can be above $5. We recommend crypto for top-ups of <b>$10 or more</b>.
+    For smaller amounts, use <b>Flutterwave (card)</b> or instead — they are faster and cheaper for small payments.
+  </p>
+</div>
+>>>>>>> 2d1f0562cf7d5e47db61fe14ae35e98eb301c35e
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-4">
               <p className="font-semibold text-white mb-1">3. Some exchanges and regions are blocked.</p>
               <p className="text-slate-400 text-xs">

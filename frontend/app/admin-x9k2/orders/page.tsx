@@ -1,4 +1,3 @@
-// frontend/app/admin-x9k2/orders/page.tsx
 'use client';
 
 import { useState, Suspense } from 'react';
@@ -11,6 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+
+const SYMBOLS: Record<string, string> = { NGN: '₦', USD: '$', EUR: '€' };
+function money(amountCents: number, currency?: string) {
+  const cur = (currency || 'NGN').toUpperCase();
+  const sym = SYMBOLS[cur] || '₦';
+  return `${sym}${(amountCents / 100).toLocaleString()}`;
+}
 
 function OrdersInner() {
   const searchParams = useSearchParams();
@@ -108,7 +114,7 @@ function OrdersInner() {
                 </div>
                 <div className="text-right whitespace-nowrap">
                   <p className="text-sm font-bold text-white">
-                    ₦{(o.amount_cents / 100).toLocaleString()}
+                    {money(o.amount_cents, o.currency)}
                   </p>
                   <p className="text-xs text-slate-400">{o.status}</p>
                 </div>
@@ -192,9 +198,10 @@ function OrderDetailModal({
   }
 
   async function copyForPartner() {
+    const amountDisplay = money(order.amount_cents, order.currency);
     const text = `GIFT ORDER ${order.reference}
 Gift: ${order.item_name} × ${order.quantity || 1}
-Amount paid: ₦${(order.amount_cents / 100).toLocaleString()}
+Amount paid: ${amountDisplay}
 
 Recipient: ${order.recipient_name || '—'} (${order.recipient_phone || 'no phone'})
 Address: ${order.address_line1 || ''}${order.address_line2 ? ', ' + order.address_line2 : ''}, ${order.city || ''}, ${order.state_code || ''} ${order.postal_code || ''}, ${order.country || ''}
@@ -227,7 +234,7 @@ User: ${order.user_email}`;
           <div>
             <p className="text-slate-400">Amount</p>
             <p className="text-white font-bold">
-              ₦{(order.amount_cents / 100).toLocaleString()}
+              {money(order.amount_cents, order.currency)}
             </p>
           </div>
 

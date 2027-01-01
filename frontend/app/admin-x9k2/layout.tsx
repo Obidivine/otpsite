@@ -13,6 +13,10 @@ import {
   Phone,
   Wallet,
   Gift,
+  TrendingUp,
+  Users,
+  ShoppingBag,
+  UserCheck,
 } from 'lucide-react';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +59,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { name: 'Transactions', href: '/admin-x9k2/transactions', icon: Wallet },
     { name: 'Audit Log', href: '/admin-x9k2/audit', icon: History },
 	{ name: 'Gifts', href: '/admin-x9k2/gifts', icon: Gift },
+	{ name: 'Boost Services', href: '/admin-x9k2/boost', icon: TrendingUp },
+	{ name: 'Users', href: '/admin-x9k2/users', icon: Users },
+	{ name: 'Products', href: '/admin-x9k2/products', icon: ShoppingBag },
+    { name: 'Social Logs', href: '/admin-x9k2/socials', icon: UserCheck },
+	{ name: 'OTP Numbers', href: '/admin-x9k2/otp', icon: Phone },
   ];
 
   function handleLogout() {
