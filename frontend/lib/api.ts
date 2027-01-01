@@ -11,30 +11,44 @@ export const api = axios.create({
   timeout: 30000,
 });
 
-// Request interceptor — inject JWT
+// Request interceptor — inject correct token (admin vs user)
 api.interceptors.request.use(
   (config) => {
-    const token = useAuthStore.getState().token;
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+    const url = config.url || '';
+    const isAdmin = url.includes('/api/v1/admin/');
+
+    if (isAdmin) {
+      const adminToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') : null;
+      if (adminToken) {
+        config.headers.Authorization = `Bearer ${adminToken}`;
+      }
+    } else {
+      const token = useAuthStore.getState().token;
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response interceptor — handle expired admin token
+// Response interceptor — on 401 for admin requests, clear token and redirect
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       const url = error.config?.url || '';
-      const isAdminRequest = url.includes('/admin/');
-      if (isAdminRequest && typeof window !== 'undefined') {
+      const isAdminRequest = url.includes('/api/v1/admin/');
+      // Don't clear on the login endpoint itself
+      const isLoginEndpoint = url.includes('/api/v1/admin/login');
+      if (isAdminRequest && !isLoginEndpoint && typeof window !== 'undefined') {
         localStorage.removeItem('admin_token');
         localStorage.removeItem('admin_email');
-        if (!window.location.pathname.startsWith('/admin-x9k2')) {
-          window.location.href = '/admin-x9k2';
+        if (!window.location.pathname.startsWith('/admin-x9k2') || window.location.pathname !== '/admin-x9k2') {
+          if (window.location.pathname !== '/admin-x9k2') {
+            window.location.href = '/admin-x9k2';
+          }
         }
       }
     }
@@ -42,9 +56,6 @@ api.interceptors.response.use(
   }
 );
 
-/**
- * Retries a POST on network / timeout failures (for old phones on weak networks).
- */
 export async function postWithRetry<T = any>(
   url: string,
   body: any,
@@ -56,23 +67,19 @@ export async function postWithRetry<T = any>(
       return await api.post<T>(url, body);
     } catch (err: any) {
       lastErr = err;
-
       const isTimeout =
         err.code === 'ECONNABORTED' ||
         err.code === 'ETIMEDOUT' ||
         /timeout/i.test(err.message || '') ||
         err.response?.status === 504;
-
       const isNetworkDrop =
         !err.response &&
         (err.code === 'ERR_NETWORK' ||
           /network/i.test(err.message || '') ||
           /failed to fetch/i.test(err.message || ''));
-
       if ((!isTimeout && !isNetworkDrop) || i === retries) {
         throw err;
       }
-
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
