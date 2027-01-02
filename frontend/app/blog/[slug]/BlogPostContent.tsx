@@ -8,9 +8,9 @@ import { LandingFooter } from '@/components/LandingFooter';
 import { ArrowLeft, Calendar, User } from 'lucide-react';
 
 const POSTS: Record<string, any> = {
-  'what-is-otp-verification-2026': {
-    title: 'What is OTP? The Complete Guide to One-Time Passwords (2026)',
-    date: 'December 10, 2026',
+  'what-is-otp-verification-2027': {
+    title: 'What is OTP? The Complete Guide to One-Time Passwords (2027)',
+    date: 'January 10, 2027',
     category: 'Tutorial',
     content: `<p>If you have ever signed up for WhatsApp, Telegram, TikTok, or any modern app, you have already used an OTP. But what exactly is an OTP, and why do apps insist on sending one every time you log in?</p>
       <h3>What does OTP stand for?</h3>
@@ -28,9 +28,9 @@ const POSTS: Record<string, any> = {
       <p>Never share your OTP with anyone. No bank, support agent, or courier will ever ask you for the code. If someone does, they are trying to scam you. OTPs are the last line of defense for your account — treat them like your bank PIN.</p>`,
   },
 
-  'us-whatsapp-number-nigeria-2026': {
-    title: 'How to get a US WhatsApp Number from Nigeria (2026 Guide)',
-    date: 'December 7, 2026',
+  'us-whatsapp-number-nigeria-2027': {
+    title: 'How to get a US WhatsApp Number from Nigeria (2027 Guide)',
+    date: 'January 7, 2027',
     category: 'Tutorial',
     content: `<p>Getting a US WhatsApp number from Nigeria used to be an impossible task...</p>
       <h3>Step 1: Choose a reliable virtual number provider</h3>
@@ -41,9 +41,9 @@ const POSTS: Record<string, any> = {
       <p>Go to the OTP360 dashboard, select WhatsApp, select the US, and rent the number. Copy that number and paste it into the WhatsApp login screen. Your code will appear on your dashboard in seconds.</p>`,
   },
 
-  'otp-not-arriving-fix-2026': {
+  'otp-not-arriving-fix-2027': {
     title: 'Why your OTP is not arriving (And how to fix it)',
-    date: 'December 6, 2026',
+    date: 'January 6, 2027',
     category: 'Troubleshooting',
     content: `<p>It is the most frustrating feeling: you paid for a number, you entered it on the app, and the code never arrives. Here are the 3 most common reasons this happens.</p>
       <h3>1. Your VPN doesn't match the number</h3>
@@ -54,9 +54,9 @@ const POSTS: Record<string, any> = {
       <p>Sometimes, the platform (like TikTok or Instagram) has already blacklisted the carrier. If your code doesn't arrive within 15 minutes, the system will automatically refund you. Just try a different country.</p>`,
   },
 
-  'best-vpns-nigerians-2026': {
-    title: 'The Best VPNs for Nigerians in 2026',
-    date: 'December 5, 2026',
+  'best-vpns-nigerians-2027': {
+    title: 'The Best VPNs for Nigerians in 2027',
+    date: 'January 5, 2027',
     category: 'Review',
     content: `<p>Whether you are trying to bypass geo-restrictions or protect your data on public WiFi, you need a good VPN. We tested the top providers to see which ones offer the best value for Nigerians.</p>
       <h3>1. NordVPN</h3>
@@ -67,9 +67,9 @@ const POSTS: Record<string, any> = {
       <p>If you are on a budget, Private Internet Access is the way to go. It is affordable and allows up to 10 devices on a single account.</p>`,
   },
 
-  'social-media-logs-guide-2026': {
-    title: 'Social Media Logs Explained: Facebook, Instagram, TikTok Accounts (2026)',
-    date: 'December 4, 2026',
+  'social-media-logs-guide-2027': {
+    title: 'Social Media Logs Explained: Facebook, Instagram, TikTok Accounts (2027)',
+    date: 'January 4, 2027',
     category: 'Guide',
     content: `<p>If you have ever tried to grow a business page, run ads, or manage multiple clients, you know the pain of starting from zero. Social media logs — pre-made aged accounts — let you skip the "new account" phase entirely.</p>
       <h3>What exactly is a social media log?</h3>
@@ -89,9 +89,9 @@ const POSTS: Record<string, any> = {
       <p>OTP360 stocks Facebook, Instagram, TikTok, Email (Outlook, Hotmail, Gmail) and other aged accounts. Every log comes with a 2FA key. Delivery is 1–10 minutes to your email and WhatsApp.</p>`,
   },
 
-  'textnow-logs-guide-2026': {
-    title: 'What are TextNow Logs and Why Do People Buy Them? (2026)',
-    date: 'December 3, 2026',
+  'textnow-logs-guide-2027': {
+    title: 'What are TextNow Logs and Why Do People Buy Them? (2027)',
+    date: 'January 3, 2027',
     category: 'Guide',
     content: `<p>TextNow is a US-based app that gives you a free phone number for texting and calling. TextNow logs — pre-made accounts with active US or Canadian numbers — have become a popular tool for anyone who needs a real US number without a US carrier.</p>
       <h3>What is TextNow?</h3>
@@ -112,9 +112,9 @@ const POSTS: Record<string, any> = {
       <p>TextNow logs are delivered via your email/WhatsApp within 1–10 minutes. You will receive: the account email/username, password, the linked TextNow number, and any recovery details available.</p>`,
   },
 
-  'virtual-number-rentals-2026': {
-    title: 'Virtual Number Rentals vs OTP Numbers: Which One Do You Need? (2026)',
-    date: 'December 2, 2026',
+  'virtual-number-rentals-2027': {
+    title: 'Virtual Number Rentals vs OTP Numbers: Which One Do You Need? (2027)',
+    date: 'January 2, 2027',
     category: 'Tutorial',
     content: `<p>OTP360 offers two types of numbers: <strong>instant OTP numbers</strong> and <strong>long-term rentals</strong>. Both are real mobile-grade numbers — but they work very differently. Here is how to know which one you need.</p>
       <h3>OTP Numbers (15-minute rental)</h3>
@@ -136,9 +136,9 @@ const POSTS: Record<string, any> = {
       <p>Never use either for banking or crypto. Even a long-term rental can be flagged by a strict financial app. These numbers are for social media, messaging apps, and marketplaces only.</p>`,
   },
 
-  'gift-delivery-usa-canada-2026': {
-    title: 'How to Send Gifts to the US, Canada & Worldwide from Nigeria (2026)',
-    date: 'December 1, 2026',
+  'gift-delivery-usa-canada-2027': {
+    title: 'How to Send Gifts to the US, Canada & Worldwide from Nigeria (2027)',
+    date: 'January 1, 2027',
     category: 'Tutorial',
     content: `<p>Sending a gift to a loved one abroad used to mean paying a shipping agent, filling out customs forms, and waiting weeks. OTP360's gift delivery service flips that — you pick a gift, enter the address, and we handle the rest locally in the destination country.</p>
       <h3>How it works</h3>
