@@ -22,11 +22,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
       0.8,
   }));
 
-  // Dynamic blog posts
+  // Dynamic blog posts — must match slugs in app/blog/[slug]/BlogPostContent.tsx
   const blogPosts = [
-    'how-to-get-us-whatsapp-number-nigeria',
-    'why-your-otp-is-not-arriving',
-    'best-vpns-for-nigerians-2026',
+    'what-is-otp-verification-2026',
+    'us-whatsapp-number-nigeria-2026',
+    'otp-not-arriving-fix-2026',
+    'best-vpns-nigerians-2026',
+    'social-media-logs-guide-2026',
+    'textnow-logs-guide-2026',
+    'virtual-number-rentals-2026',
+    'gift-delivery-usa-canada-2026',
   ].map((slug) => ({
     url: `${baseUrl}/blog/${slug}`,
     lastModified: new Date().toISOString(),
